@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "vite --host localhost --port 5173 --strictPort",
     "dev:full": "concurrently -k -n backend,frontend -c cyan,blue \"npm run server\" \"npm run dev\"",
