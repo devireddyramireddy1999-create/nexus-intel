@@ -160,26 +160,21 @@ export function WatchlistPanel({ compact = false, arranging = false }: Watchlist
       ) : null}
 
       {!symbols.length ? (
-        <Card>
-          <CardContent className="pt-4 sm:pt-5">
-            <p className="text-sm leading-6 text-muted-foreground">
-              Add the stocks, ETFs or indices you follow. They refresh with the rest of your prices. Quick picks:
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {suggestions.map((item) => (
-                <button
-                  key={item.symbol}
-                  type="button"
-                  onClick={() => add(item.symbol)}
-                  className="flex items-center gap-1.5 border border-nexus-line px-3 py-1.5 font-display text-sm font-semibold text-foreground transition-colors hover:border-primary/60"
-                >
-                  <Plus className="size-3.5 text-muted-foreground" />
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        // Empty: one row of quick picks instead of a large card.
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-display text-xs font-semibold text-muted-foreground">Quick add</span>
+          {suggestions.map((item) => (
+            <button
+              key={item.symbol}
+              type="button"
+              onClick={() => add(item.symbol)}
+              className="flex items-center gap-1 border border-nexus-line px-2.5 py-1 font-display text-xs font-semibold text-foreground transition-colors hover:border-primary/60"
+            >
+              <Plus className="size-3 text-muted-foreground" />
+              {item.label}
+            </button>
+          ))}
+        </div>
       ) : (
         <>
           {symbols.length < 4 && suggestions.length ? (

@@ -155,33 +155,35 @@ export function MarketsPage() {
         eyebrow="Markets"
         title="Cross-Asset Market Console"
         description="Live index, commodity and currency prices with their recent trend."
+        descriptionDesktopOnly
         icon={ChartCandlestick}
-        badge={<Freshness feeds={["markets"]} refreshable />}
+        badge={
+          <span className="flex items-center gap-2">
+            <Freshness feeds={["markets"]} refreshable />
+            <button
+              type="button"
+              onClick={() => setArranging(true)}
+              aria-label="Arrange: put the markets you care about first"
+              title="Arrange"
+              className="flex size-8 shrink-0 items-center justify-center border border-nexus-line text-muted-foreground transition-colors hover:border-primary/60 hover:text-white"
+            >
+              <ArrowUpDown className="size-4" />
+            </button>
+          </span>
+        }
       />
       {meta?.error ? <p className="mb-4 text-xs text-nexus-ember">{getMarketErrorMessage(meta)}</p> : null}
 
-      {/* Arrange: stays pinned under the header while you move things, so Done is always in reach. */}
-      <div
-        className={cn(
-          "z-20 mb-5 flex min-w-0 items-center justify-between gap-3",
-          arranging && "sticky top-[calc(var(--mobile-header-h)+var(--safe-top)+0.5rem)] border border-primary/50 bg-[#090c11]/95 p-3 backdrop-blur lg:top-4",
-        )}
-      >
-        <p className={cn("min-w-0 text-sm", arranging ? "text-foreground" : "text-muted-foreground")}>
-          {arranging ? "Use the arrows to put what matters to you first." : "Put the markets you care about first."}
-        </p>
-        <Button
-          type="button"
-          size="sm"
-          variant={arranging ? "default" : "outline"}
-          aria-pressed={arranging}
-          onClick={() => setArranging((value) => !value)}
-          className="shrink-0"
-        >
-          {arranging ? <Check /> : <ArrowUpDown />}
-          {arranging ? "Done" : "Arrange"}
-        </Button>
-      </div>
+      {/* While arranging: a bar pinned under the header, so Done is always in reach. */}
+      {arranging ? (
+        <div className="sticky top-[calc(var(--mobile-header-h)+var(--safe-top)+0.5rem)] z-20 mb-5 flex min-w-0 items-center justify-between gap-3 border border-primary/50 bg-[#090c11]/95 p-3 backdrop-blur lg:top-4">
+          <p className="min-w-0 text-sm text-foreground">Use the arrows to put what matters to you first.</p>
+          <Button type="button" size="sm" aria-pressed onClick={() => setArranging(false)} className="shrink-0">
+            <Check />
+            Done
+          </Button>
+        </div>
+      ) : null}
 
       {arranging ? (
         <Card className="mb-6 border-primary/40">

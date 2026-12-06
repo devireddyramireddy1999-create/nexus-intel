@@ -1,16 +1,19 @@
 import { motion, useReducedMotion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 type PageHeaderProps = {
   eyebrow: string;
   title: string;
   description?: string;
+  /** Hide the description on phones, where the title alone is enough. */
+  descriptionDesktopOnly?: boolean;
   icon: LucideIcon;
   /** A short tag (string), or a live element such as a freshness indicator (shown on phones too). */
   badge?: React.ReactNode;
 };
 
-export function PageHeader({ eyebrow, title, description, icon: Icon, badge }: PageHeaderProps) {
+export function PageHeader({ eyebrow, title, description, descriptionDesktopOnly, icon: Icon, badge }: PageHeaderProps) {
   const reduceMotion = useReducedMotion();
 
   return (
@@ -35,7 +38,9 @@ export function PageHeader({ eyebrow, title, description, icon: Icon, badge }: P
         <h1 className="break-words font-display text-2xl font-extrabold italic uppercase leading-[0.95] tracking-tight text-white sm:text-4xl">
           {title}
         </h1>
-        {description ? <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p> : null}
+        {description ? (
+          <p className={cn("mt-2 max-w-2xl text-sm leading-6 text-muted-foreground", descriptionDesktopOnly && "hidden sm:block")}>{description}</p>
+        ) : null}
       </div>
       {badge && typeof badge !== "string" ? <div className="hidden shrink-0 sm:block">{badge}</div> : null}
       {typeof badge === "string" ? (
