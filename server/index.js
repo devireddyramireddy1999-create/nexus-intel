@@ -226,7 +226,9 @@ if (isProduction && existsSync(clientIndexPath)) {
 }
 
 app.use((error, _request, response, _next) => {
-  response.status(500).json({
+  // Client mistakes (bad JSON, body too large) keep their 4xx status; everything else is a 500.
+  const status = Number.isInteger(error?.status) && error.status >= 400 && error.status < 500 ? error.status : 500;
+  response.status(status).json({
     error: {
       message: error instanceof Error ? error.message : "Unexpected backend error.",
     },
