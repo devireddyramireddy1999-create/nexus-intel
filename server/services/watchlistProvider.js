@@ -113,7 +113,7 @@ async function fetchYahooAsset(symbol) {
     series,
     seriesSource: `Yahoo Finance chart:${symbol}`,
     source: `Yahoo Finance:${symbol}`,
-    note: `${meta.fullExchangeName ?? meta.exchangeName ?? "Yahoo Finance"}, prices in ${meta.currency ?? "USD"}. Chart uses daily closes.`,
+    note: `Listed on ${meta.fullExchangeName ?? meta.exchangeName ?? "its exchange"}, priced in ${meta.currency ?? "USD"}. Chart shows recent daily closes.`,
     fallback: false,
     lastUpdatedAt: meta.regularMarketTime ? new Date(meta.regularMarketTime * 1000).toISOString() : new Date().toISOString(),
   };

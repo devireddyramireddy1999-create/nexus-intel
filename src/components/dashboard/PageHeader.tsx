@@ -1,19 +1,17 @@
 import { motion, useReducedMotion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 type PageHeaderProps = {
   eyebrow: string;
   title: string;
+  /** Shown from tablet width up; phones show the title alone, the same on every page. */
   description?: string;
-  /** Hide the description on phones, where the title alone is enough. */
-  descriptionDesktopOnly?: boolean;
   icon: LucideIcon;
   /** A short tag (string), or a live element such as a freshness indicator (shown on phones too). */
   badge?: React.ReactNode;
 };
 
-export function PageHeader({ eyebrow, title, description, descriptionDesktopOnly, icon: Icon, badge }: PageHeaderProps) {
+export function PageHeader({ eyebrow, title, description, icon: Icon, badge }: PageHeaderProps) {
   const reduceMotion = useReducedMotion();
 
   return (
@@ -25,7 +23,8 @@ export function PageHeader({ eyebrow, title, description, descriptionDesktopOnly
     >
       <div className="min-w-0">
         {/* Phones: the live status sits on the same line as the red tag, so it needs no row of its own. */}
-        <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
+        {/* min-h keeps this line the same height on pages without a live status (Reports, Settings). */}
+        <div className="mb-3 flex min-h-[1.8rem] min-w-0 items-center justify-between gap-3">
           {/* ml-2: the slanted tag's lower corner leans left, so it is nudged in off the edge. */}
           <div className="ml-2 inline-flex min-w-0 items-center gap-2 bg-primary px-3 py-1 text-white nexus-skew">
             <span className="flex min-w-0 items-center gap-2 font-display text-xs font-bold tracking-wide">
@@ -39,7 +38,7 @@ export function PageHeader({ eyebrow, title, description, descriptionDesktopOnly
           {title}
         </h1>
         {description ? (
-          <p className={cn("mt-2 max-w-2xl text-sm leading-6 text-muted-foreground", descriptionDesktopOnly && "hidden sm:block")}>{description}</p>
+          <p className="mt-2 hidden max-w-2xl text-sm leading-6 text-muted-foreground sm:block">{description}</p>
         ) : null}
       </div>
       {badge && typeof badge !== "string" ? <div className="hidden shrink-0 sm:block">{badge}</div> : null}

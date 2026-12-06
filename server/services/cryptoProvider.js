@@ -441,7 +441,7 @@ async function getFallbackCryptoData() {
   const crypto = await getCrypto();
   const assets = crypto.assets.map((asset) => ({
     ...asset,
-    note: asset.note.includes("Latest quote only") ? asset.note : `${asset.note} Latest quote only; live chart history unavailable.`,
+    note: /no chart right now|latest quote only/i.test(asset.note) ? asset.note : `${asset.note} No chart right now.`,
     series: [],
     seriesSource: "latest-quote-only",
   }));
@@ -477,28 +477,12 @@ function getProviderLabel(provider) {
   return provider === "coinbase" ? "Coinbase" : "CoinGecko";
 }
 
-function getProviderNote(provider, trend, changeAvailable, hasSeries, chartCached = false, priceSource = "") {
-  if (provider === "coinbase") {
-    return "Live Coinbase spot quote. Chart unavailable.";
-  }
-
-  if (!changeAvailable) {
-    return hasSeries
-      ? "Live CoinGecko market history."
-      : "Live CoinGecko quote. Chart unavailable.";
-  }
-
-  if (chartCached && priceSource === "coingecko_cached_market_chart") {
-    return "Recent CoinGecko market history. Last live sync retained.";
-  }
-
-  if (chartCached) {
-    return "Recent CoinGecko market history. Last live sync retained.";
-  }
-
-  return hasSeries
-    ? "Live CoinGecko market history."
-    : `Live CoinGecko price. 24h trend is ${trend}. Chart unavailable — latest quote only.`;
+function getProviderNote(provider, trend, changeAvailable, hasSeries, chartCached = false) {
+  // Plain-language card notes; the data source is not something the reader needs to see.
+  if (provider === "coinbase") return "Live price. No chart right now.";
+  if (chartCached) return "Live price. Chart shows the most recent saved history.";
+  if (hasSeries) return changeAvailable ? "Live price. Chart shows the last 7 days." : "Live price. Chart shows the last 7 days; 24-hour change not available yet.";
+  return changeAvailable ? `Live price, ${trend} over 24 hours. No chart right now.` : "Live price. No chart right now.";
 }
 
 function getCryptoSeriesSource(coin, chart) {

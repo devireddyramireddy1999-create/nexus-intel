@@ -13,25 +13,25 @@ const liveMarketProxies = [
     symbol: "SPX",
     proxySymbol: "SPY",
     historySymbol: "SPY",
-    note: "SPX Proxy uses SPY ETF.",
+    note: "Tracked through the SPY fund.",
   },
   {
     symbol: "NDX",
     proxySymbol: "QQQ",
     historySymbol: "QQQ",
-    note: "NDX Proxy uses QQQ ETF.",
+    note: "Tracked through the QQQ fund.",
   },
   {
     symbol: "XAU",
     proxySymbol: "GLD",
     historySymbol: "GLD",
-    note: "Gold Proxy uses GLD ETF.",
+    note: "Tracked through the GLD fund.",
   },
   {
     symbol: "WTI",
     proxySymbol: "USO",
     historySymbol: "USO",
-    note: "Oil Proxy uses USO ETF.",
+    note: "Tracked through the USO fund.",
   },
 ];
 
@@ -141,7 +141,7 @@ async function buildLiveMarketAssets(fallbackAssets, apiKey) {
         return live;
       }
       const previous = lastLiveBySymbol.get(asset.symbol);
-      return previous ? { ...previous, stale: true, note: `${previous.note} Last live price; refreshing.` } : null;
+      return previous ? { ...previous, stale: true, note: `${previous.note} Showing the last live price while it refreshes.` } : null;
     })
     .filter(Boolean);
 }
@@ -157,7 +157,7 @@ async function buildLiveUsdInrAsset(fallbackAsset) {
     change,
     fallback: false,
     lastUpdatedAt: quote.updatedAt,
-    note: quote.series?.length ? "Live FX quote. Chart uses FX historical series." : "Live FX quote for USD/INR. Chart unavailable — latest quote only.",
+    note: quote.series?.length ? "Live exchange rate. Chart shows recent daily rates." : "Live exchange rate. No chart right now, latest rate only.",
     series: quote.series ?? [],
     seriesSource: quote.series?.length ? quote.seriesSource : "latest-quote-only",
     source: quote.source,
@@ -344,7 +344,7 @@ async function fetchMarketProxyChart(proxy, apiKey) {
 
     if (series.length >= 2) {
       return {
-        note: `Chart uses Finnhub hourly candles for ${proxy.proxySymbol} ETF.`,
+        note: "Chart shows recent hourly prices.",
         series,
         seriesSource: `Finnhub stock/candle:${proxy.proxySymbol}`,
       };
@@ -358,7 +358,7 @@ async function fetchMarketProxyChart(proxy, apiKey) {
 
     if (series.length >= 2) {
       return {
-        note: `Chart uses Yahoo Finance history for ${proxy.proxySymbol} ETF.`,
+        note: "Chart shows recent daily closes.",
         series,
         seriesSource: `Yahoo Finance chart:${proxy.historySymbol}`,
       };
@@ -452,7 +452,7 @@ function toLiveAsset(fallbackAsset, proxy, quote, chart = getUnavailableChart())
     change,
     fallback: false,
     lastUpdatedAt: Number.isFinite(quote.t) && quote.t > 0 ? new Date(quote.t * 1000).toISOString() : new Date().toISOString(),
-    note: `${proxy.note} ${hasSeries ? chart.note : "Chart unavailable — latest quote only."}`,
+    note: `${proxy.note} ${hasSeries ? chart.note : "No chart right now, latest price only."}`,
     proxySymbol: proxy.proxySymbol,
     series: hasSeries ? chart.series : [],
     seriesSource: hasSeries ? chart.seriesSource : "latest-quote-only",
@@ -466,9 +466,9 @@ function withMockSource(asset) {
   return {
     ...asset,
     fallback: true,
-    note: asset.note.includes("latest quote only") || asset.note.includes("Latest quote only")
+    note: /latest (quote|price|rate) only/i.test(asset.note)
       ? asset.note
-      : `${asset.note} Chart unavailable — latest quote only.`,
+      : `${asset.note} No chart right now, latest price only.`,
     series: [],
     seriesSource: "latest-quote-only",
     source: "mock",
@@ -477,7 +477,7 @@ function withMockSource(asset) {
 
 function getUnavailableChart() {
   return {
-    note: "Chart unavailable — latest quote only.",
+    note: "No chart right now, latest price only.",
     series: [],
     seriesSource: "latest-quote-only",
   };

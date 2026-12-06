@@ -552,25 +552,25 @@ function buildRiskSignals(newsItems) {
       label: "Global Risk",
       value: averageRisk,
       posture: postureForValue(averageRisk),
-      description: "Live RSS headlines are being scored for conflict, policy, inflation, and security pressure.",
+      description: "Based on today's headlines about conflict, policy, inflation and security.",
     },
     {
       label: "Geopolitics",
       value: geopoliticsRisk,
       posture: postureForValue(geopoliticsRisk),
-      description: "Military, sanctions, border, diplomacy, and security headlines are driving this channel.",
+      description: "Driven by military, sanctions, border and diplomacy news.",
     },
     {
       label: "Markets",
       value: marketRisk,
       posture: postureForValue(marketRisk),
-      description: "Inflation, central bank, oil, dollar, and economy coverage shape the market risk read.",
+      description: "Driven by inflation, central bank, oil, dollar and economy news.",
     },
     {
       label: "Technology",
       value: techRisk,
       posture: postureForValue(techRisk),
-      description: "AI, chips, and cybersecurity coverage determine the technology signal surface.",
+      description: "Driven by AI, chip and cybersecurity news.",
     },
   ];
 }

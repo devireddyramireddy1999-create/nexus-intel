@@ -42,7 +42,7 @@ export function ReportsPage() {
       <PageHeader
         eyebrow="Weekly Review"
         title="Weekly Intelligence Report"
-        description="A local review of your end-of-day debriefs, follow-through, distractions, and carry-forward priorities."
+        description="Your week of end-of-day debriefs: what you followed through on, what distracted you, and what carries forward."
         icon={BarChart3}
         badge="Local report"
       />

@@ -48,7 +48,7 @@ export function GeopoliticsPage() {
       <PageHeader
         eyebrow="Geopolitics"
         title="Global Watch Floor"
-        description="Regional pressure, shipping exposure, supply-chain sensitivity, and defense technology demand in one briefing surface."
+        description="Conflicts, sanctions and shipping risks, and what they could move."
         icon={Globe2}
         badge={<Freshness feeds={["news"]} refreshable />}
       />

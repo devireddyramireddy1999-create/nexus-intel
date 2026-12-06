@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { AreaChart, ArrowUpDown, ChartCandlestick, Check } from "lucide-react";
+import { AreaChart, ChartCandlestick, Check } from "lucide-react";
 import { MarketChart } from "@/components/charts/LazyMarketChart";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -69,7 +69,7 @@ export function MarketsPage() {
   const glide = { layout: reduceMotion ? false : ("position" as const), transition: { duration: 0.25, ease: [0.22, 1, 0.36, 1] as const } };
 
   const renderSection = (id: SectionId) => {
-    if (id === "watchlist") return <WatchlistPanel arranging={arranging} />;
+    if (id === "watchlist") return <WatchlistPanel arranging={arranging} onArrange={arranging ? undefined : () => setArranging(true)} />;
     if (id === "news") return <MarketNews className="mt-0" />;
     if (id === "indexes") {
       if (!indexes.length) return null;
@@ -155,22 +155,8 @@ export function MarketsPage() {
         eyebrow="Markets"
         title="Cross-Asset Market Console"
         description="Live index, commodity and currency prices with their recent trend."
-        descriptionDesktopOnly
         icon={ChartCandlestick}
-        badge={
-          <span className="flex items-center gap-2">
-            <Freshness feeds={["markets"]} refreshable />
-            <button
-              type="button"
-              onClick={() => setArranging(true)}
-              aria-label="Arrange: put the markets you care about first"
-              title="Arrange"
-              className="flex size-8 shrink-0 items-center justify-center border border-nexus-line text-muted-foreground transition-colors hover:border-primary/60 hover:text-white"
-            >
-              <ArrowUpDown className="size-4" />
-            </button>
-          </span>
-        }
+        badge={<Freshness feeds={["markets"]} refreshable />}
       />
       {meta?.error ? <p className="mb-4 text-xs text-nexus-ember">{getMarketErrorMessage(meta)}</p> : null}
 

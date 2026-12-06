@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, Plus, Star, X } from "lucide-react";
+import { ArrowDownRight, ArrowUpDown, ArrowUpRight, Plus, Star, X } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { MarketChart } from "@/components/charts/LazyMarketChart";
@@ -41,9 +41,11 @@ type WatchlistPanelProps = {
   compact?: boolean;
   /** Arrange mode: each card shows buttons to move it earlier or later. */
   arranging?: boolean;
+  /** Shows an Arrange button beside the heading (the Markets page uses it to reorder the whole page). */
+  onArrange?: () => void;
 };
 
-export function WatchlistPanel({ compact = false, arranging = false }: WatchlistPanelProps) {
+export function WatchlistPanel({ compact = false, arranging = false, onArrange }: WatchlistPanelProps) {
   const symbols = useWatchlist();
   const reduceMotion = useReducedMotion();
   const refreshKey = useRefreshKey("markets");
@@ -124,14 +126,27 @@ export function WatchlistPanel({ compact = false, arranging = false }: Watchlist
   return (
     <section aria-labelledby="watchlist-title" className="min-w-0">
       <div className="mb-3 flex min-w-0 flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 font-display text-sm font-semibold text-muted-foreground">
-            <Star className="size-4" />
-            Your watchlist
-          </p>
-          <h2 id="watchlist-title" className="mt-1 font-display text-xl font-semibold text-foreground">
-            {symbols.length ? `${symbols.length} of ${WATCHLIST_LIMIT} followed` : "Follow what matters to you"}
-          </h2>
+        <div className="flex w-full min-w-0 items-start justify-between gap-3 sm:w-auto">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 font-display text-sm font-semibold text-muted-foreground">
+              <Star className="size-4" />
+              Your watchlist
+            </p>
+            <h2 id="watchlist-title" className="mt-1 font-display text-xl font-semibold text-foreground">
+              {symbols.length ? `${symbols.length} of ${WATCHLIST_LIMIT} followed` : "Follow what matters to you"}
+            </h2>
+          </div>
+          {onArrange ? (
+            <button
+              type="button"
+              onClick={onArrange}
+              aria-label="Arrange: put the markets you care about first"
+              className="flex h-8 shrink-0 items-center gap-1.5 border border-nexus-line px-2.5 font-display text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/60 hover:text-white"
+            >
+              <ArrowUpDown className="size-3.5" />
+              Arrange
+            </button>
+          ) : null}
         </div>
         <form onSubmit={onSubmit} className="flex w-full min-w-0 gap-2 sm:w-auto">
           <label htmlFor={compact ? "watchlist-add-compact" : "watchlist-add"} className="sr-only">
