@@ -50,7 +50,7 @@ export function ReportsPage() {
       {!hasEnoughData ? (
         <Card>
           <CardContent className="flex min-h-[18rem] flex-col items-center justify-center p-6 text-center">
-            <ClipboardList className="mb-4 size-10 text-nexus-champagne" />
+            <ClipboardList className="mb-4 size-10 text-muted-foreground" />
             <p className="text-lg font-semibold text-foreground">Save a few end-of-day debriefs to unlock your weekly intelligence report.</p>
             <p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">
               NEXUS needs at least two saved reflections this week before it can summarize patterns without guessing.
@@ -70,7 +70,7 @@ export function ReportsPage() {
             <CardHeader>
               <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="mb-2 flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.22em] text-nexus-champagne sm:tracking-[0.26em]">
+                  <div className="mb-2 flex min-w-0 items-center gap-2 font-display text-sm font-semibold text-muted-foreground">
                     <BarChart3 className="size-4" />
                     Weekly Pattern
                   </div>
@@ -88,14 +88,14 @@ export function ReportsPage() {
 
           <Card>
             <CardHeader>
-              <div className="flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.22em] text-nexus-champagne sm:tracking-[0.26em]">
+              <div className="flex min-w-0 items-center gap-2 font-display text-sm font-semibold text-muted-foreground">
                 <Forward className="size-4" />
                 Carry Forward
               </div>
               <CardTitle>Latest Carry-Forward Item</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="break-words rounded-lg border border-primary/[0.14] bg-[#0a0a0a]/75 p-4 text-sm font-semibold leading-6 text-foreground">
+              <p className="break-words rounded-[2px] border border-nexus-line bg-[#0d1117]/75 p-4 text-sm font-semibold leading-6 text-foreground">
                 {report.latestCarryForward || "No carry-forward item saved this week."}
               </p>
             </CardContent>
@@ -111,8 +111,8 @@ function MetricCard({ icon: Icon, label, value }: { icon: ElementType; label: st
     <Card>
       <CardContent className="p-4">
         <div className="flex min-w-0 items-center justify-between gap-3">
-          <p className="break-words text-xs uppercase tracking-[0.18em] text-muted-foreground">{label}</p>
-          <Icon className="size-4 shrink-0 text-nexus-champagne" />
+          <p className="break-words text-[0.8rem] font-display tracking-wide text-muted-foreground">{label}</p>
+          <Icon className="size-4 shrink-0 text-muted-foreground" />
         </div>
         <p className="mt-3 text-3xl font-semibold text-foreground">{value}</p>
       </CardContent>
@@ -122,9 +122,9 @@ function MetricCard({ icon: Icon, label, value }: { icon: ElementType; label: st
 
 function ReportBlock({ title, value, strong = false }: { title: string; value: string; strong?: boolean }) {
   return (
-    <div className="min-w-0 rounded-lg border border-primary/[0.14] bg-[#0a0a0a]/75 p-4">
-      <div className="mb-2 flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
-        <Target className="size-4 text-nexus-champagne" />
+    <div className="min-w-0 rounded-[2px] border border-nexus-line bg-[#0d1117]/75 p-4">
+      <div className="mb-2 flex min-w-0 items-center gap-2 text-[0.8rem] font-display tracking-wide text-muted-foreground">
+        <Target className="size-4 text-muted-foreground" />
         {title}
       </div>
       <p className={strong ? "break-words text-sm font-semibold leading-6 text-foreground" : "break-words text-sm leading-6 text-muted-foreground"}>

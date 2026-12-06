@@ -2,7 +2,7 @@ import { marketAssets } from "@/data/mockData";
 import { getMarketsData } from "@/services/backendApi";
 import { getMarketAssetPrice } from "@/services/marketFormatting";
 
-export type MarketAssetCategory = "Index" | "Crypto" | "Commodity" | "FX";
+export type MarketAssetCategory = "Index" | "Crypto" | "Commodity" | "FX" | "Stock" | "ETF";
 
 export type MarketTrend = "up" | "down" | "flat";
 

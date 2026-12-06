@@ -44,13 +44,13 @@ export function CommandBar({
 
   return (
     <motion.section
-      className="glass-card panel-line mb-5 rounded-lg p-3 sm:p-4"
+      className="glass-card panel-line rounded-[2px] p-3 sm:p-4"
       initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
     >
       <div className="flex min-w-0 flex-col gap-3">
-        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
           <div className="grid min-w-0 grid-cols-[1.35fr_0.8fr] gap-2 lg:flex lg:shrink-0">
             <Button type="button" className="h-11 min-w-0 whitespace-normal lg:h-10" onClick={onGenerateMorning} disabled={isLoading}>
               {isLoading ? <Loader2 className="animate-spin" /> : <Sparkles />}
@@ -68,16 +68,16 @@ export function CommandBar({
             </Button>
           </div>
 
-          <div className="flex min-w-0 items-center justify-between gap-2 rounded-md border border-primary/[0.14] bg-[#050505]/55 px-2 py-2 lg:w-auto lg:min-w-[19rem]">
-            <div className="flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
-              <SlidersHorizontal className="size-3.5 shrink-0 text-nexus-champagne" />
+          <div className="flex min-w-0 items-center justify-between gap-2 rounded-[2px] border border-nexus-line bg-[#090c11]/55 px-2 py-2 lg:w-auto lg:min-w-[19rem]">
+            <div className="flex min-w-0 items-center gap-2 text-[0.8rem] font-display tracking-wide text-muted-foreground">
+              <SlidersHorizontal className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="hidden min-[380px]:inline">Mode</span>
               <span className="min-[380px]:hidden">{selectedMode.shortLabel}</span>
             </div>
             <select
               value={mode}
               onChange={(event) => onModeChange(event.target.value as BriefingMode)}
-              className="h-9 min-w-0 rounded-md border border-primary/[0.18] bg-[#050505] px-3 text-sm font-medium text-nexus-platinum outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+              className="h-9 min-w-0 rounded-[2px] border border-nexus-line bg-[#090c11] px-3 text-sm font-medium text-nexus-platinum outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
               aria-label="Briefing mode"
               disabled={isLoading}
             >
@@ -87,7 +87,7 @@ export function CommandBar({
                 </option>
               ))}
             </select>
-            <div className="hidden min-w-0 rounded-md border border-primary/[0.14] bg-[#030303] p-1 md:grid md:grid-cols-3">
+            <div className="hidden min-w-0 rounded-[2px] border border-nexus-line bg-[#07090d] p-1 md:grid md:grid-cols-3">
               {modes.map((item) => {
                 const active = mode === item.key;
                 return (
@@ -95,9 +95,9 @@ export function CommandBar({
                     key={item.key}
                     type="button"
                     className={cn(
-                      "min-w-0 rounded px-3 py-1.5 text-xs font-medium text-muted-foreground transition",
+                      "min-w-0 whitespace-nowrap rounded-[2px] px-3 py-1.5 font-display text-xs font-semibold text-muted-foreground transition",
                       "hover:bg-white/[0.035] hover:text-nexus-platinum",
-                      active && "bg-[#0b0a07] text-nexus-champagne shadow-[inset_0_0_0_1px_rgba(201,166,70,0.22)]",
+                      active && "bg-primary text-white",
                     )}
                     onClick={() => onModeChange(item.key)}
                     disabled={isLoading}
@@ -125,15 +125,15 @@ export function CommandBar({
 
         {advancedOpen ? (
           <motion.form
-            className="flex min-w-0 flex-col gap-2 border-t border-primary/[0.12] pt-3 lg:flex-row lg:items-center"
+            className="flex min-w-0 flex-col gap-2 border-t border-nexus-line pt-3 lg:flex-row lg:items-center"
             onSubmit={handleSubmit}
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
           >
-            <div className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-md border border-primary/[0.16] bg-[#050505]/70 px-3 lg:min-h-10">
-              <Command className="size-4 shrink-0 text-nexus-champagne" />
+            <div className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[2px] border border-nexus-line bg-[#090c11]/70 px-3 lg:min-h-10">
+              <Command className="size-4 shrink-0 text-muted-foreground" />
               <Input
                 className="h-10 min-w-0 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
                 value={value}

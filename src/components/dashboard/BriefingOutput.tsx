@@ -35,7 +35,7 @@ export function BriefingOutput({
     <Card className="min-h-[22rem]">
       <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <div className="mb-2 flex items-center gap-2 text-xs uppercase tracking-[0.26em] text-nexus-champagne">
+          <div className="mb-2 flex items-center gap-2 font-display text-sm font-semibold text-muted-foreground">
             <RadioTower className="size-4" />
             Briefing Stream
           </div>
@@ -86,7 +86,7 @@ export function BriefingOutput({
       </CardHeader>
       <CardContent className="min-w-0">
         {error ? (
-          <div className="mb-4 flex gap-3 rounded-lg border border-nexus-danger/35 bg-nexus-danger/10 p-4 text-sm text-nexus-danger">
+          <div className="mb-4 flex gap-3 rounded-[2px] border border-nexus-danger/35 bg-nexus-danger/10 p-4 text-sm text-nexus-danger">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             <div className="min-w-0">
               <p className="font-semibold text-foreground">Briefing error</p>
@@ -101,7 +101,7 @@ export function BriefingOutput({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="flex min-h-[15rem] flex-col items-center justify-center rounded-lg border border-primary/[0.18] bg-[#0a0a0a]/80 p-6 text-center"
+              className="flex min-h-[15rem] flex-col items-center justify-center rounded-[2px] border border-nexus-line bg-[#0d1117]/80 p-6 text-center"
             >
               <Loader2 className="mb-4 size-10 animate-spin text-nexus-champagne" />
               <p className="text-lg font-semibold text-foreground">Generating daily brief</p>
@@ -118,9 +118,9 @@ export function BriefingOutput({
               transition={{ duration: 0.25 }}
               className="min-w-0 space-y-5"
             >
-              <div className="rounded-lg border border-primary/[0.18] bg-[#0e0e0e]/80 p-4">
+              <div className="rounded-[2px] border border-nexus-line bg-[#10141b]/80 p-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm uppercase tracking-[0.22em] text-primary">{briefing.mode} mode</p>
+                  <p className="text-sm font-display tracking-wide text-muted-foreground">{briefing.mode} mode</p>
                   <span className="text-xs text-muted-foreground">
                     {isSavedBriefing ? "Last briefing" : "Generated"} {generatedTime}
                     {briefing.dataQuality ? ` / Data quality: ${briefing.dataQuality}` : ""}
@@ -130,14 +130,14 @@ export function BriefingOutput({
               </div>
               {changeInsights.length ? (
                 <section className="min-w-0">
-                  <h3 className="mb-2 break-words text-sm font-semibold uppercase tracking-[0.18em] text-muted-foreground sm:tracking-[0.2em]">
+                  <h3 className="mb-2 break-words text-sm font-semibold font-display tracking-wide text-muted-foreground">
                     What Changed
                   </h3>
                   <ul className="space-y-2">
                     {changeInsights.map((insight) => (
                       <li
                         key={`${insight.classification}-${insight.text}`}
-                        className="min-w-0 rounded-md border border-primary/[0.14] bg-[#0a0a0a]/75 px-3 py-2 text-sm leading-6 text-foreground"
+                        className="min-w-0 rounded-[2px] border border-nexus-line bg-[#0d1117]/75 px-3 py-2 text-sm leading-6 text-foreground"
                       >
                         <div className="flex min-w-0 flex-wrap items-start gap-2">
                           <Badge variant={getChangeBadgeVariant(insight.classification)}>{insight.classification}</Badge>
@@ -150,14 +150,14 @@ export function BriefingOutput({
               ) : null}
               {briefing.sections.map((section) => (
                 <section key={section.title} className="min-w-0">
-                  <h3 className="mb-2 break-words text-sm font-semibold uppercase tracking-[0.18em] text-muted-foreground sm:tracking-[0.2em]">
+                  <h3 className="mb-2 break-words text-sm font-semibold font-display tracking-wide text-muted-foreground">
                     {section.title}
                   </h3>
                   <ul className="space-y-2">
                     {section.items.map((item) => (
                       <li
                         key={item}
-                        className="min-w-0 break-words rounded-md border border-primary/[0.14] bg-[#0a0a0a]/75 px-3 py-2 text-sm leading-6 text-foreground"
+                        className="min-w-0 break-words rounded-[2px] border border-nexus-line bg-[#0d1117]/75 px-3 py-2 text-sm leading-6 text-foreground"
                       >
                         {item}
                       </li>
@@ -172,9 +172,9 @@ export function BriefingOutput({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="flex min-h-[15rem] flex-col items-center justify-center rounded-lg border border-dashed border-primary/20 bg-primary/[0.025] p-6 text-center"
+              className="flex min-h-[15rem] flex-col items-center justify-center rounded-[2px] border border-dashed border-nexus-line bg-primary/[0.025] p-6 text-center"
             >
-              <FileText className="mb-4 size-10 text-nexus-champagne" />
+              <FileText className="mb-4 size-10 text-muted-foreground" />
               <p className="text-lg font-semibold text-foreground">No briefing generated yet</p>
               <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
                 Use Generate Morning Brief to synthesize the current intelligence stack, or type a custom command.

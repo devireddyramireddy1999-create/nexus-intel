@@ -36,11 +36,11 @@ export function CarryForwardCard() {
   if (!carryForward) return null;
 
   return (
-    <Card className="border-primary/[0.16] bg-[#080808]/80">
+    <Card className="border-nexus-line bg-[#0b0e13]/80">
       <CardContent className="p-4 sm:p-5">
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <div className="mb-2 flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.22em] text-nexus-champagne sm:tracking-[0.26em]">
+            <div className="mb-2 flex min-w-0 items-center gap-2 font-display text-sm font-semibold text-muted-foreground">
               <ArrowRight className="size-4" />
               Carry Forward
             </div>
@@ -100,7 +100,7 @@ export function EndOfDayDebriefCard() {
       <CardHeader>
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="mb-2 flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.22em] text-nexus-champagne sm:tracking-[0.26em]">
+            <div className="mb-2 flex min-w-0 items-center gap-2 font-display text-sm font-semibold text-muted-foreground">
               <Moon className="size-4" />
               Daily Loop
             </div>
@@ -121,8 +121,8 @@ export function EndOfDayDebriefCard() {
                     key={option}
                     type="button"
                     className={cn(
-                      "min-w-0 rounded-md border border-primary/[0.14] bg-[#0a0a0a]/75 px-3 py-2 text-left text-sm leading-5 text-muted-foreground transition",
-                      "hover:border-primary/[0.28] hover:text-foreground",
+                      "min-w-0 rounded-[2px] border border-nexus-line bg-[#0d1117]/75 px-3 py-2 text-left text-sm leading-5 text-muted-foreground transition",
+                      "hover:border-nexus-line hover:text-foreground",
                       active && "border-primary/[0.32] bg-primary/[0.08] text-nexus-champagne",
                     )}
                     onClick={() => setStatus(option)}
@@ -136,7 +136,7 @@ export function EndOfDayDebriefCard() {
 
             <div className="grid min-w-0 gap-3 md:grid-cols-2">
               <label className="min-w-0">
-                <span className="mb-2 block text-xs uppercase tracking-[0.16em] text-muted-foreground">What distracted you?</span>
+                <span className="mb-2 block text-[0.8rem] font-display tracking-wide text-muted-foreground">What distracted you?</span>
                 <Input
                   value={distractedBy}
                   onChange={(event) => setDistractedBy(event.target.value)}
@@ -145,7 +145,7 @@ export function EndOfDayDebriefCard() {
                 />
               </label>
               <label className="min-w-0">
-                <span className="mb-2 block text-xs uppercase tracking-[0.16em] text-muted-foreground">What should carry into tomorrow?</span>
+                <span className="mb-2 block text-[0.8rem] font-display tracking-wide text-muted-foreground">What should carry into tomorrow?</span>
                 <Input
                   value={carryForward}
                   onChange={(event) => setCarryForward(event.target.value)}
@@ -167,9 +167,9 @@ export function EndOfDayDebriefCard() {
             </div>
           </div>
 
-          <div className="min-w-0 rounded-lg border border-primary/[0.14] bg-[#0a0a0a]/75 p-3">
-            <div className="mb-2 flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
-              <CheckCircle2 className="size-4 text-nexus-champagne" />
+          <div className="min-w-0 rounded-[2px] border border-nexus-line bg-[#0d1117]/75 p-3">
+            <div className="mb-2 flex min-w-0 items-center gap-2 text-[0.8rem] font-display tracking-wide text-muted-foreground">
+              <CheckCircle2 className="size-4 text-muted-foreground" />
               Saved Debrief
             </div>
             {savedDebrief ? (

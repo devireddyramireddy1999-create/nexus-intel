@@ -4,17 +4,17 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex h-10 min-w-0 shrink-0 touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 py-2 text-base font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 sm:text-sm [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex h-10 min-w-0 shrink-0 touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-[2px] px-4 py-2 font-display text-base font-semibold tracking-wide transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 sm:text-sm [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "border border-[#D8C27A]/35 bg-[linear-gradient(135deg,#DCC464,#AD8326)] text-[#050505] shadow-[0_12px_28px_rgba(201,166,70,0.12)] hover:brightness-105",
+          "bg-primary text-white [clip-path:polygon(8px_0,100%_0,calc(100%-8px)_100%,0_100%)] px-5 hover:bg-[#ee1427] active:translate-y-px",
         secondary:
-          "border border-primary/[0.16] bg-[#050505]/80 text-secondary-foreground shadow-none hover:border-primary/[0.28] hover:bg-[#0a0a0a]",
+          "border border-nexus-line bg-nexus-raised text-secondary-foreground shadow-none hover:border-[#2f3848] hover:bg-[#182029]",
         ghost: "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground",
         outline:
-          "border border-primary/[0.22] bg-transparent text-nexus-champagne shadow-none hover:border-primary/35 hover:bg-white/[0.035] hover:text-nexus-champagne",
+          "border border-nexus-line bg-transparent text-foreground shadow-none hover:border-primary/60 hover:text-white",
         danger: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
       },
       size: {

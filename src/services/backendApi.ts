@@ -1,13 +1,4 @@
-import {
-  cryptoRadar,
-  geopoliticalWatch,
-  macroTimeline,
-  marketAssets,
-  riskSignals,
-  sectorHeat,
-  techSignals,
-  topStories,
-} from "@/data/mockData";
+import { macroTimeline, sectorHeat } from "@/data/mockData";
 import type {
   CryptoSignal,
   IntelligenceStory,
@@ -26,6 +17,7 @@ import {
 } from "@/services/changeIntelligenceService";
 import { formatMarketAssetValue, getMarketAssetPrice } from "@/services/marketFormatting";
 import type { MarketAssetQuote } from "@/services/marketService";
+import { reportFeed } from "@/services/liveRefresh";
 import type { NewsItem } from "@/services/newsService";
 
 export type ApiMeta = {
@@ -81,24 +73,83 @@ const fallbackMeta: ApiMeta = {
 const liveCachePrefix = "nexus-live-cache:v4:";
 const retryDelays = [800, 1500, 2500];
 
-export async function getMarketsData(): Promise<ApiResult<MarketsApiData>> {
-  const response = await fetchWithFallback("/api/markets", buildMarketsFallback);
-  const normalized = normalizeMarketsResult(response);
-  recordMarketSnapshot(normalized.data, normalized.meta);
-  return normalized;
+export function getMarketsData(): Promise<ApiResult<MarketsApiData>> {
+  return shared("/api/markets", async () => {
+    const response = await fetchWithFallback("/api/markets", buildMarketsFallback);
+    const normalized = normalizeMarketsResult(response);
+    recordMarketSnapshot(normalized.data, normalized.meta);
+    reportFeed("markets", normalized.meta);
+    return normalized;
+  });
 }
 
-export async function getCryptoData(): Promise<ApiResult<CryptoApiData>> {
-  const response = await fetchWithFallback("/api/crypto", buildCryptoFallback);
-  const normalized = normalizeCryptoResult(response);
-  recordCryptoSnapshot(normalized.data, normalized.meta);
-  return normalized;
+export function getCryptoData(): Promise<ApiResult<CryptoApiData>> {
+  return shared("/api/crypto", async () => {
+    const response = await fetchWithFallback("/api/crypto", buildCryptoFallback);
+    const normalized = normalizeCryptoResult(response);
+    recordCryptoSnapshot(normalized.data, normalized.meta);
+    reportFeed("crypto", normalized.meta);
+    return normalized;
+  });
 }
 
-export async function getNewsData(): Promise<ApiResult<NewsApiData>> {
-  const response = await fetchWithFallback("/api/news", buildNewsFallback);
-  recordNewsSnapshot(response.data, response.meta);
-  return response;
+export function getNewsData(): Promise<ApiResult<NewsApiData>> {
+  return shared("/api/news", async () => {
+    const response = await fetchWithFallback("/api/news", buildNewsFallback);
+    recordNewsSnapshot(response.data, response.meta);
+    reportFeed("news", response.meta);
+    return response;
+  });
+}
+
+/**
+ * Many cards read the same feed. When they refresh together they share one in-flight request, and a
+ * result stays reusable for a few seconds, so a refresh is one network call per feed, not one per card.
+ */
+const SHARED_FOR_MS = 10_000;
+const sharedRequests = new Map<string, { startedAt: number; promise: Promise<unknown> }>();
+
+function shared<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const existing = sharedRequests.get(key);
+  if (existing && Date.now() - existing.startedAt < SHARED_FOR_MS) return existing.promise as Promise<T>;
+  const promise = load();
+  sharedRequests.set(key, { startedAt: Date.now(), promise });
+  promise.catch(() => sharedRequests.delete(key));
+  return promise;
+}
+
+export type WatchlistApiData = {
+  assets: DashboardMarketAsset[];
+  unknown: string[];
+};
+
+/** Live quotes for the user's own symbols. Shares the price refresh clock and freshness. */
+export function getWatchlistData(symbols: string[]): Promise<ApiResult<WatchlistApiData>> {
+  const query = symbols.map((symbol) => encodeURIComponent(symbol)).join(",");
+  return shared(`/api/watchlist?${query}`, () =>
+    requestWithRetry<ApiEnvelope<WatchlistApiData>>(`/api/watchlist?symbols=${query}`),
+  );
+}
+
+export type CalendarEvent = {
+  id: string;
+  at: string;
+  allDay?: boolean;
+  title: string;
+  kind: "fed" | "inflation" | "jobs" | "earnings";
+  importance: "high" | "medium";
+  detail: string;
+  source: string;
+  symbol?: string;
+  timing?: string;
+};
+
+/** Upcoming economic releases, Fed decisions and earnings (watchlist + big tech). */
+export function getCalendarData(symbols: string[], days = 14): Promise<ApiResult<{ events: CalendarEvent[] }>> {
+  const query = symbols.map((symbol) => encodeURIComponent(symbol)).join(",");
+  return shared(`/api/calendar?${query}:${days}`, () =>
+    requestWithRetry<ApiEnvelope<{ events: CalendarEvent[] }>>(`/api/calendar?days=${days}&symbols=${query}`),
+  );
 }
 
 export async function postBriefing<T>(payload: unknown): Promise<ApiResult<T>> {
@@ -111,18 +162,23 @@ export async function postBriefing<T>(payload: unknown): Promise<ApiResult<T>> {
   return response;
 }
 
+// Saved data is shown instantly only while it is still recent (e.g. switching pages). Older saved
+// numbers would flash on screen and then jump, so the page shows loading placeholders instead.
+const PRICE_CACHE_MAX_AGE = 3 * 60_000;
+const NEWS_CACHE_MAX_AGE = 15 * 60_000;
+
 export function getCachedMarketsData(): ApiResult<MarketsApiData> | null {
-  const cached = readLiveCache<MarketsApiData>("/api/markets");
+  const cached = readLiveCache<MarketsApiData>("/api/markets", PRICE_CACHE_MAX_AGE);
   return cached ? normalizeMarketsResult(cached) : null;
 }
 
 export function getCachedCryptoData(): ApiResult<CryptoApiData> | null {
-  const cached = readLiveCache<CryptoApiData>("/api/crypto");
+  const cached = readLiveCache<CryptoApiData>("/api/crypto", PRICE_CACHE_MAX_AGE);
   return cached ? normalizeCryptoResult(cached) : null;
 }
 
 export function getCachedNewsData(): ApiResult<NewsApiData> | null {
-  return readLiveCache<NewsApiData>("/api/news");
+  return readLiveCache<NewsApiData>("/api/news", NEWS_CACHE_MAX_AGE);
 }
 
 async function fetchWithFallback<T>(path: string, fallback: () => T): Promise<ApiResult<T>> {
@@ -131,11 +187,12 @@ async function fetchWithFallback<T>(path: string, fallback: () => T): Promise<Ap
     writeLiveCache(path, envelope);
     return envelope;
   } catch (error) {
+    const saved = readLiveCache<T>(path);
     return {
-      data: fallback(),
+      data: saved?.data ?? fallback(),
       meta: {
         ...fallbackMeta,
-        cachedAt: new Date().toISOString(),
+        cachedAt: saved?.meta.cachedAt ?? new Date().toISOString(),
         error: error instanceof Error ? error.message : "Backend route unavailable.",
       },
     };
@@ -208,7 +265,7 @@ function delay(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-function readLiveCache<T>(path: string): ApiResult<T> | null {
+function readLiveCache<T>(path: string, maxAgeMs?: number): ApiResult<T> | null {
   if (typeof window === "undefined") return null;
 
   try {
@@ -217,6 +274,10 @@ function readLiveCache<T>(path: string): ApiResult<T> | null {
 
     const parsed = JSON.parse(raw) as ApiResult<T>;
     if (!parsed?.data || parsed.meta?.fallback) return null;
+    if (maxAgeMs !== undefined) {
+      const savedAt = Date.parse(parsed.meta?.cachedAt ?? "");
+      if (!Number.isFinite(savedAt) || Date.now() - savedAt > maxAgeMs) return null;
+    }
 
     return {
       data: parsed.data,
@@ -331,43 +392,18 @@ function normalizeSeries(series: TrendPoint[] | undefined) {
     .filter((point) => point.time && Number.isFinite(point.value));
 }
 
+// When the server can't be reached and nothing was saved, show nothing rather than sample prices.
 function buildMarketsFallback(): MarketsApiData {
-  const assets = marketAssets.map(withoutChartHistory);
-
-  return {
-    assets,
-    quotes: assets.map(toQuote),
-    sectorHeat,
-    macroTimeline,
-  };
+  return { assets: [], quotes: [], sectorHeat: [], macroTimeline: [] };
 }
 
 function buildCryptoFallback(): CryptoApiData {
-  const assets = marketAssets.filter((asset) => asset.category === "Crypto").map(withoutChartHistory);
-
-  return {
-    assets,
-    radar: cryptoRadar,
-  };
+  return { assets: [], radar: [] };
 }
 
-function withoutChartHistory(asset: DashboardMarketAsset): DashboardMarketAsset {
-  return {
-    ...asset,
-    note: `${asset.note} Latest quote only; live chart history unavailable.`,
-    series: [],
-    seriesSource: "latest-quote-only",
-  };
-}
 
 function buildNewsFallback(): NewsApiData {
-  return {
-    stories: topStories,
-    newsItems: topStories.map(toNewsItem),
-    geopoliticalWatch,
-    riskSignals,
-    techSignals,
-  };
+  return { stories: [], newsItems: [], geopoliticalWatch: [], riskSignals: [], techSignals: [] };
 }
 
 function toQuote(asset: DashboardMarketAsset): MarketAssetQuote {
@@ -385,44 +421,3 @@ function toQuote(asset: DashboardMarketAsset): MarketAssetQuote {
   };
 }
 
-function toNewsItem(story: IntelligenceStory, index: number): NewsItem {
-  const category = {
-    World: "world",
-    Markets: "markets",
-    Geopolitics: "geopolitics",
-    "AI & Tech": "ai-tech",
-    Crypto: "crypto",
-  }[story.section] as NewsItem["category"];
-
-  const riskLevel = {
-    bullish: "low",
-    neutral: "medium",
-    caution: "high",
-    risk: "critical",
-  }[story.sentiment] as NewsItem["riskLevel"];
-
-  const marketImpactByCategory: Record<NewsItem["category"], string> = {
-    world: "Macro volatility can feed through rates, dollar liquidity, and defensive assets.",
-    geopolitics: "Supply chains, energy pricing, freight costs, and defense technology sentiment are most exposed.",
-    markets: "Index breadth and treasury sensitivity should drive near-term risk positioning.",
-    crypto: "Spot-led crypto strength is constructive while funding remains disciplined.",
-    "ai-tech": "AI infrastructure, networking, power, security, and software platforms remain the primary beneficiaries.",
-  };
-
-  return {
-    id: story.id,
-    title: story.title,
-    source: "NEXUS Local Fallback",
-    url: `https://mock.nexus.local/news/${story.id}`,
-    category,
-    publishedAt: new Date(Date.now() - index * 900_000).toISOString(),
-    importanceScore: story.confidence,
-    riskLevel,
-    summary: story.summary,
-    whyItMatters: story.impact,
-    marketImpact: marketImpactByCategory[category],
-    sourceType: "fallback",
-    coveredBy: ["NEXUS Local Fallback"],
-    sourceCount: 1,
-  };
-}

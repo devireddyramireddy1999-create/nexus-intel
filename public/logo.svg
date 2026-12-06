@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="NEXUS">
+  <!-- NEXUS "Slipstream" mark: italic N (white uprights, red diagonal) with three speed lines, on carbon. -->
+  <defs>
+    <linearGradient id="nexus-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#161B24"/>
+      <stop offset="1" stop-color="#07090D"/>
+    </linearGradient>
+    <pattern id="nexus-weave" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="5" height="10" fill="#FFFFFF" opacity="0.025"/>
+    </pattern>
+  </defs>
+  <rect width="512" height="512" fill="url(#nexus-bg)"/>
+  <rect width="512" height="512" fill="url(#nexus-weave)"/>
+  <g id="mark">
+    <g transform="translate(256 256) skewX(-14) translate(-256 -256)">
+      <rect x="152" y="132" width="64" height="248" fill="#F2F4F8"/>
+      <rect x="296" y="132" width="64" height="248" fill="#F2F4F8"/>
+      <polygon points="152,132 216,132 360,380 296,380" fill="#D70A1F"/>
+    </g>
+    <rect x="52" y="212" width="74" height="13" fill="#D70A1F"/>
+    <rect x="74" y="248" width="52" height="13" fill="#F2F4F8"/>
+    <rect x="96" y="284" width="30" height="13" fill="#D70A1F"/>
+  </g>
+</svg>

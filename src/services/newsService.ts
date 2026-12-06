@@ -1,7 +1,7 @@
 import { topStories } from "@/data/mockData";
 import { getNewsData } from "@/services/backendApi";
 
-export type NewsCategory = "world" | "geopolitics" | "markets" | "crypto" | "ai-tech";
+export type NewsCategory = "world" | "geopolitics" | "markets" | "crypto" | "ai-tech" | "business";
 
 export type NewsRiskLevel = "low" | "medium" | "high" | "critical";
 
@@ -44,6 +44,7 @@ const categoryMap = {
   Geopolitics: "geopolitics",
   "AI & Tech": "ai-tech",
   Crypto: "crypto",
+  Business: "business",
 } as const;
 
 const riskBySentiment = {
@@ -66,6 +67,7 @@ const marketImpactByCategory: Record<NewsCategory, string> = {
   markets: "Index breadth and treasury sensitivity should drive near-term risk positioning.",
   crypto: "Spot-led crypto strength is constructive while funding remains disciplined.",
   "ai-tech": "AI infrastructure, networking, power, security, and software platforms remain the primary beneficiaries.",
+  business: "The companies named, their suppliers and sector peers are the first to reprice.",
 };
 
 const mockNewsItems: NewsItem[] = topStories.map((story, index) => {

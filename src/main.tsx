@@ -15,12 +15,9 @@ if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => undefined);
     });
   } else {
+    // Dev: register a non-caching worker so push notifications can be tested without stale code.
     window.addEventListener("load", () => {
-      navigator.serviceWorker.getRegistrations().then((registrations) => {
-        registrations.forEach((registration) => {
-          registration.unregister().catch(() => undefined);
-        });
-      });
+      navigator.serviceWorker.register("/sw.js?dev=1").catch(() => undefined);
     });
   }
 }

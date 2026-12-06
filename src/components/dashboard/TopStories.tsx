@@ -1,24 +1,33 @@
 import { useEffect, useState } from "react";
 import { Newspaper } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCoveredBy, formatPublishedTime } from "@/lib/utils";
 import { getCachedNewsData, getNewsData, type ApiMeta } from "@/services/backendApi";
+import { useRefreshKey } from "@/services/liveRefresh";
+import { Freshness } from "@/components/ui/freshness";
+import { LeadStory, StoryRow } from "@/components/news/StoryCards";
 import type { IntelligenceStory } from "@/types/intel";
 
-const sentimentVariant = {
-  bullish: "success",
-  neutral: "secondary",
-  caution: "warning",
-  risk: "danger",
-} as const;
+type NewsFilter = "all" | "world" | "business" | "markets" | "crypto" | "india" | "tech";
+
+const FILTERS: { id: NewsFilter; label: string; match: (story: IntelligenceStory) => boolean }[] = [
+  { id: "all", label: "All", match: () => true },
+  { id: "world", label: "World", match: (story) => story.section === "World" || story.section === "Geopolitics" },
+  { id: "business", label: "Business", match: (story) => story.section === "Business" && story.region !== "india" },
+  { id: "markets", label: "Markets", match: (story) => story.section === "Markets" && story.region !== "india" },
+  { id: "crypto", label: "Crypto", match: (story) => story.section === "Crypto" },
+  { id: "india", label: "India", match: (story) => story.region === "india" },
+  { id: "tech", label: "Tech", match: (story) => story.section === "AI & Tech" && story.region !== "india" },
+];
 
 export function TopStories() {
+  const [filter, setFilter] = useState<NewsFilter>("all");
   const [stories, setStories] = useState<IntelligenceStory[]>(() => getCachedNewsData()?.data.stories ?? []);
   const [meta, setMeta] = useState<ApiMeta | null>(() => getCachedNewsData()?.meta ?? null);
   const [loading, setLoading] = useState(true);
   const hasStories = stories.length > 0;
+  const visible = stories.filter(FILTERS.find((item) => item.id === filter)?.match ?? (() => true));
 
+  const refreshKey = useRefreshKey("news");
   useEffect(() => {
     let active = true;
 
@@ -35,47 +44,65 @@ export function TopStories() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   return (
     <Card>
       <CardHeader>
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="mb-2 flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.22em] text-nexus-champagne sm:tracking-[0.26em]">
+            <div className="mb-2 flex min-w-0 items-center gap-2 font-display text-sm font-semibold text-muted-foreground">
               <Newspaper className="size-4" />
               Top Stories
             </div>
-            <CardTitle>Signal-Weighted Headlines</CardTitle>
+            <CardTitle>Headlines that matter today</CardTitle>
           </div>
-          <Badge variant={meta?.fallback ? "warning" : "secondary"}>
-            {loading ? (meta?.stale ? "Last live snapshot — refreshing..." : "Loading live intelligence...") : meta?.fallback ? "Live feeds unavailable — fallback mode" : "Live RSS"}
-          </Badge>
+          <Freshness feeds={["news"]} />
         </div>
       </CardHeader>
-      {meta?.error ? <p className="px-5 pb-3 text-xs text-nexus-ember">News feed unavailable after retries. Showing fallback mode.</p> : null}
-      <CardContent className="space-y-3">
-        {loading && !hasStories ? <p className="text-sm text-muted-foreground">Warming live intelligence feeds...</p> : null}
-        {stories.slice(0, 8).map((story) => {
-          const coveredBy = formatCoveredBy(story.source, story.coveredBy);
-
-          return (
-            <article key={story.id} className="rounded-lg border border-primary/[0.14] bg-[#0a0a0a]/75 p-4">
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <Badge variant="default">{story.section}</Badge>
-                <Badge variant={sentimentVariant[story.sentiment]}>{story.sentiment}</Badge>
-                <span className="text-xs text-muted-foreground">{story.confidence}% confidence</span>
-              </div>
-              <p className="mb-2 text-xs text-muted-foreground">
-                {story.source ?? "NEXUS"} / {formatPublishedTime(story.publishedAt)}
-              </p>
-              {coveredBy ? <p className="mb-2 text-xs text-muted-foreground/80">{coveredBy}</p> : null}
-              <h3 className="text-base font-semibold leading-6 text-foreground">{story.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{story.summary}</p>
-              <p className="mt-3 border-l border-primary/[0.24] pl-3 text-sm leading-6 text-foreground">{story.impact}</p>
-            </article>
-          );
-        })}
+      {meta?.error ? <p className="px-5 pb-3 text-xs text-nexus-ember">News couldn't load. Showing the last saved data until it is back.</p> : null}
+      <CardContent>
+        {loading && !hasStories ? (
+          <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]" aria-label="Loading headlines">
+            <div className="aspect-[16/9] nexus-shimmer sm:aspect-[21/9]" />
+            <div className="grid gap-3">
+              {Array.from({ length: 4 }, (_, index) => (
+                <div key={index} className="h-16 nexus-shimmer" />
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {hasStories ? (
+          <div role="group" aria-label="Filter news" className="mb-4 flex w-full overflow-x-auto border border-nexus-line [scrollbar-width:none] sm:w-fit [&::-webkit-scrollbar]:hidden">
+            {FILTERS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={filter === item.id}
+                onClick={() => setFilter(item.id)}
+                className={
+                  filter === item.id
+                    ? "shrink-0 bg-primary px-3.5 py-1.5 font-display text-xs font-semibold text-white"
+                    : "shrink-0 px-3.5 py-1.5 font-display text-xs font-semibold text-muted-foreground hover:text-foreground"
+                }
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {visible.length ? (
+          <div className="grid min-w-0 gap-4 xl:grid-cols-[1.35fr_1fr]">
+            <LeadStory story={visible[0]} />
+            <div className="min-w-0">
+              {visible.slice(1, 8).map((story) => (
+                <StoryRow key={story.id} story={story} />
+              ))}
+            </div>
+          </div>
+        ) : hasStories ? (
+          <p className="text-sm text-muted-foreground">No stories in this section right now. NEXUS checks again every 5 minutes.</p>
+        ) : null}
       </CardContent>
     </Card>
   );

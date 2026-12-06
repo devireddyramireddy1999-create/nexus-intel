@@ -417,6 +417,8 @@ function extractAssetSnapshot(assets: MarketAsset[]) {
   const snapshot: Record<string, SnapshotAsset> = {};
 
   for (const asset of assets) {
+    // A live feed can still carry individual sample rows; never let those into the comparison history.
+    if (asset.fallback === true || asset.source === "mock") continue;
     const symbol = asset.proxySymbol ?? marketSymbolMap[asset.symbol] ?? asset.symbol;
     if (!trackedSymbols.has(symbol)) continue;
 

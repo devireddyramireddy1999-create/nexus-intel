@@ -2,6 +2,7 @@ import { FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LogoMark } from "@/components/ui/logo";
 import {
   ACCESS_LOCK_EVENT,
   clearAccessToken,
@@ -114,11 +115,12 @@ export function AccessGate({ children }: AccessGateProps) {
 
   return (
     <AccessFrame>
-      <div className="mx-auto flex size-12 items-center justify-center rounded-lg border border-nexus-champagne/35 bg-nexus-champagne/10 text-nexus-champagne shadow-glow">
-        <LockKeyhole className="size-6" />
-      </div>
-      <p className="mt-5 text-xs uppercase tracking-[0.28em] text-nexus-champagne">Protected App</p>
-      <h1 className="mt-2 text-2xl font-semibold text-foreground">NEXUS Intel</h1>
+      <LogoMark className="mx-auto h-14 w-auto" />
+      <p className="mt-5 flex items-center justify-center gap-1.5 font-display text-sm font-semibold text-muted-foreground">
+        <LockKeyhole className="size-3.5" />
+        Protected app
+      </p>
+      <h1 className="mt-2 font-display text-3xl font-extrabold italic uppercase text-white">NEXUS Intel</h1>
       <p className="mt-3 text-sm leading-6 text-muted-foreground">
         Enter the access code to unlock the dashboard and protected briefing APIs.
       </p>
@@ -145,7 +147,7 @@ export function AccessGate({ children }: AccessGateProps) {
 function AccessFrame({ children }: { children: ReactNode }) {
   return (
     <main className="nexus-shell flex min-h-screen min-h-dvh items-center justify-center overflow-x-hidden px-4 py-10">
-      <section className="glass-card panel-line w-full max-w-sm rounded-lg p-5 text-center sm:p-6">{children}</section>
+      <section className="glass-card panel-line w-full max-w-sm rounded-[2px] p-5 text-center sm:p-6">{children}</section>
     </main>
   );
 }

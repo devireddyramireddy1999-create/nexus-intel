@@ -9,6 +9,10 @@ import { generateBriefing } from "./services/briefingProvider.js";
 import { getCryptoData } from "./services/cryptoProvider.js";
 import { getMarkets } from "./services/marketProvider.js";
 import { getNews } from "./services/newsProvider.js";
+import { SpeechError, synthesizeSpeech } from "./services/speechProvider.js";
+import { getWatchlist, parseWatchlistSymbols } from "./services/watchlistProvider.js";
+import { getCalendar } from "./services/calendarProvider.js";
+import { getDeviceState, getPublicKey, isPushConfigured, removeDevice, saveDevice, sendTest, startPushScheduler } from "./services/pushService.js";
 
 const app = express();
 const isProduction = process.env.NODE_ENV === "production" || process.env.RENDER === "true";
@@ -125,6 +129,82 @@ app.post("/api/briefing", async (request, response, next) => {
   }
 });
 
+app.get("/api/push/key", (_request, response) => {
+  response.json({ enabled: isPushConfigured(), publicKey: getPublicKey() });
+});
+
+app.post("/api/push/subscribe", (request, response) => {
+  try {
+    if (!isPushConfigured()) {
+      response.status(503).json({ error: { message: "Notifications are not set up on the server." } });
+      return;
+    }
+    response.json(saveDevice(request.body?.subscription, request.body?.settings));
+  } catch (error) {
+    response.status(error?.status ?? 500).json({ error: { message: error instanceof Error ? error.message : "Could not save this device." } });
+  }
+});
+
+app.post("/api/push/state", (request, response) => {
+  response.json(getDeviceState(request.body?.endpoint));
+});
+
+app.post("/api/push/unsubscribe", (request, response) => {
+  removeDevice(request.body?.endpoint);
+  response.json({ ok: true });
+});
+
+app.post("/api/push/test", async (request, response) => {
+  try {
+    await sendTest(request.body?.endpoint);
+    response.json({ ok: true });
+  } catch (error) {
+    response.status(error?.status ?? 500).json({ error: { message: error instanceof Error ? error.message : "Test failed." } });
+  }
+});
+
+app.get("/api/calendar", async (request, response, next) => {
+  try {
+    const symbols = parseWatchlistSymbols(request.query.symbols);
+    const days = Math.min(30, Math.max(1, Number(request.query.days) || 14));
+    response.json(await getCalendar({ symbols, days }));
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/api/watchlist", async (request, response, next) => {
+  try {
+    const symbols = parseWatchlistSymbols(request.query.symbols);
+    if (!symbols.length) {
+      response.json({ data: { assets: [], unknown: [] }, meta: { cachedAt: new Date().toISOString(), fallback: false, source: "yahoo" } });
+      return;
+    }
+    response.json(await getWatchlist(symbols));
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/speech", async (request, response, next) => {
+  try {
+    const { audio, cached } = await synthesizeSpeech({
+      text: request.body?.text,
+      voice: request.body?.voice,
+    });
+    response.setHeader("Content-Type", "audio/mpeg");
+    response.setHeader("Cache-Control", "private, max-age=21600");
+    response.setHeader("X-NEXUS-Speech-Cache", cached ? "hit" : "miss");
+    response.send(audio);
+  } catch (error) {
+    if (error instanceof SpeechError) {
+      response.status(error.status).json({ error: { message: error.message } });
+      return;
+    }
+    next(error);
+  }
+});
+
 app.use("/api", (request, response) => {
   response.status(404).json({
     error: {
@@ -155,6 +235,7 @@ app.use((error, _request, response, _next) => {
 
 const server = app.listen(port, host, () => {
   console.log(`NEXUS Intel backend listening on http://${host}:${port}`);
+  startPushScheduler();
 });
 
 server.on("error", (error) => {

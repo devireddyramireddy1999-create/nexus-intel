@@ -21,6 +21,8 @@ import {
 } from "@/services/alertEngineService";
 import { buildNexusJudgment } from "@/services/judgmentService";
 import { getPersonalContext, PERSONAL_CONTEXT_EVENT } from "@/services/personalContextService";
+import { severityBadgeTone } from "@/lib/signalColors";
+import { useRefreshKey } from "@/services/liveRefresh";
 import type {
   ChangeInsight,
   IntelligenceStory,
@@ -62,6 +64,7 @@ export function SmartAlertsCard({ changeInsights = [] }: SmartAlertsCardProps) {
     return () => window.removeEventListener(PERSONAL_CONTEXT_EVENT, handlePersonalContext);
   }, []);
 
+  const refreshKey = useRefreshKey("markets", "crypto", "news");
   useEffect(() => {
     let active = true;
 
@@ -83,7 +86,7 @@ export function SmartAlertsCard({ changeInsights = [] }: SmartAlertsCardProps) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   useEffect(() => {
     const result = evaluateSmartAlerts({
@@ -118,11 +121,11 @@ export function SmartAlertsCard({ changeInsights = [] }: SmartAlertsCardProps) {
       <CardHeader>
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="mb-2 flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.22em] text-nexus-champagne sm:tracking-[0.26em]">
+            <div className="mb-2 flex min-w-0 items-center gap-2 font-display text-sm font-semibold text-muted-foreground">
               <BellRing className="size-4" />
               Smart Alerts
             </div>
-            <CardTitle>Alert Engine V1</CardTitle>
+            <CardTitle>What needs your attention</CardTitle>
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Badge variant={loading ? "secondary" : getSummaryBadgeVariant(activeAlerts)}>
@@ -137,9 +140,9 @@ export function SmartAlertsCard({ changeInsights = [] }: SmartAlertsCardProps) {
           {visibleAlerts.length ? (
             visibleAlerts.map((alert) => <AlertRow key={alert.id} alert={alert} />)
           ) : (
-            <div className="rounded-lg border border-primary/[0.14] bg-[#0a0a0a]/70 p-4">
+            <div className="rounded-[2px] border border-nexus-line bg-[#0d1117]/70 p-4">
               <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
-                <Radar className="size-4 text-nexus-champagne" />
+                <Radar className="size-4 text-muted-foreground" />
                 No urgent alerts
               </div>
               <p className="text-sm leading-6 text-muted-foreground">
@@ -149,7 +152,7 @@ export function SmartAlertsCard({ changeInsights = [] }: SmartAlertsCardProps) {
           )}
 
           {hasMoreActive ? (
-            <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+            <p className="text-[0.8rem] font-display tracking-wide text-muted-foreground">
               {activeAlerts.length - visibleAlerts.length} more active alert{activeAlerts.length - visibleAlerts.length === 1 ? "" : "s"} in history.
             </p>
           ) : null}
@@ -173,7 +176,7 @@ export function SmartAlertsCard({ changeInsights = [] }: SmartAlertsCardProps) {
           </div>
 
           {showHistory ? (
-            <div className="grid min-w-0 gap-2 rounded-lg border border-primary/[0.12] bg-[#080808]/70 p-3">
+            <div className="grid min-w-0 gap-2 rounded-[2px] border border-nexus-line bg-[#0b0e13]/70 p-3">
               {history.length ? (
                 history.slice(0, 6).map((alert) => <HistoryRow key={alert.id} alert={alert} />)
               ) : (
@@ -189,14 +192,14 @@ export function SmartAlertsCard({ changeInsights = [] }: SmartAlertsCardProps) {
 
 function AlertRow({ alert }: { alert: SmartAlert }) {
   return (
-    <div className="min-w-0 rounded-lg border border-primary/[0.16] bg-[#0a0a0a]/75 p-4">
+    <div className="min-w-0 rounded-[2px] border border-nexus-line bg-[#0d1117]/75 p-4">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
             <AlertIcon severity={alert.severity} />
             <p className="break-words text-sm font-semibold text-foreground">{alert.title}</p>
           </div>
-          <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">{alert.type}</p>
+          <p className="text-[0.8rem] font-display tracking-wide text-muted-foreground">{alert.type}</p>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Badge variant={getSeverityBadgeVariant(alert.severity)}>{alert.severity}</Badge>
@@ -215,7 +218,7 @@ function AlertRow({ alert }: { alert: SmartAlert }) {
 function AlertDetail({ label, strong = false, value }: { label: string; strong?: boolean; value: string }) {
   return (
     <div className="min-w-0">
-      <p className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
+      <p className="text-[11px] font-display tracking-wide text-muted-foreground">{label}</p>
       <p className={strong ? "break-words text-sm font-semibold text-foreground" : "break-words text-sm text-muted-foreground"}>{value}</p>
     </div>
   );
@@ -223,7 +226,7 @@ function AlertDetail({ label, strong = false, value }: { label: string; strong?:
 
 function HistoryRow({ alert }: { alert: SmartAlert }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md border border-primary/[0.1] bg-[#050505]/80 px-3 py-2">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-[2px] border border-nexus-line bg-[#090c11]/80 px-3 py-2">
       <div className="min-w-0">
         <p className="break-words text-sm font-medium text-foreground">{alert.title}</p>
         <p className="text-xs text-muted-foreground">{formatLocalTime(alert.createdAt)} / {alert.type}</p>
@@ -236,7 +239,10 @@ function HistoryRow({ alert }: { alert: SmartAlert }) {
 function AlertIcon({ severity }: { severity: SmartAlertSeverity }) {
   const Icon: ElementType = severity === "Critical" || severity === "High" ? AlertTriangle : BellRing;
 
-  return <Icon className="size-4 shrink-0 text-nexus-champagne" />;
+  const tone =
+    severity === "Critical" || severity === "High" ? "text-nexus-danger" : severity === "Medium" ? "text-nexus-ember" : "text-muted-foreground";
+
+  return <Icon className={`size-4 shrink-0 ${tone}`} />;
 }
 
 function getSummaryBadgeVariant(alerts: SmartAlert[]) {
@@ -245,10 +251,7 @@ function getSummaryBadgeVariant(alerts: SmartAlert[]) {
 }
 
 function getSeverityBadgeVariant(severity: SmartAlertSeverity) {
-  if (severity === "Critical" || severity === "High") return "danger";
-  if (severity === "Medium") return "warning";
-  if (severity === "Low") return "secondary";
-  return "default";
+  return severityBadgeTone(severity);
 }
 
 function getSeverityRank(severity: SmartAlertSeverity) {

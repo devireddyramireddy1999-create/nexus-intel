@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 
-export type PageKey = "dashboard" | "markets" | "geopolitics" | "crypto" | "ai-tech" | "priorities" | "reports" | "settings";
+export type PageKey = "dashboard" | "markets" | "business" | "geopolitics" | "crypto" | "ai-tech" | "priorities" | "reports" | "settings";
 
 export type NavItem = {
   key: PageKey;
@@ -23,18 +23,24 @@ export type MarketAsset = {
   change: number;
   changeAvailable?: boolean;
   changeSource?: string;
-  category: "Index" | "Crypto" | "Commodity" | "FX";
+  category: "Index" | "Crypto" | "Commodity" | "FX" | "Stock" | "ETF";
   note: string;
   fallback?: boolean;
   proxySymbol?: string;
   series: TrendPoint[];
   seriesSource?: string;
   source?: string;
+  lastUpdatedAt?: string;
+  /** Watchlist quotes: listing details used for the market open/closed label. */
+  currency?: string;
+  exchange?: string;
+  exchangeTimezone?: string;
+  session?: { start: number; end: number } | null;
 };
 
 export type IntelligenceStory = {
   id: string;
-  section: "World" | "Markets" | "Geopolitics" | "AI & Tech" | "Crypto";
+  section: "World" | "Markets" | "Geopolitics" | "AI & Tech" | "Crypto" | "Business";
   title: string;
   summary: string;
   impact: string;
@@ -44,6 +50,10 @@ export type IntelligenceStory = {
   source?: string;
   sourceType?: "rss" | "fallback";
   url?: string;
+  /** Story photo from the feed or the article's share image; null when none was found. */
+  image?: string | null;
+  /** Set for regional feeds, e.g. "india" for Economic Times and Livemint. */
+  region?: string | null;
   coveredBy?: string[];
   sourceCount?: number;
 };

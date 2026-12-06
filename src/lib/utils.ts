@@ -18,9 +18,10 @@ export function formatCompact(value: number) {
 }
 
 export function formatTime(date = new Date()) {
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   }).format(date);
 }
 
@@ -31,9 +32,11 @@ export function formatLocalTime(value: string | Date = new Date()) {
     return typeof value === "string" ? value : "";
   }
 
+  // 24-hour everywhere in NEXUS: "19:16", never "7:16 PM".
   return new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
+    hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   }).format(date);
 }
 
@@ -48,6 +51,7 @@ export function formatPublishedTime(value?: string) {
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
   }).format(date);
 }
 

@@ -38,7 +38,9 @@ const liveMarketProxies = [
 export async function getMarkets() {
   const fallback = getFallbackMarketsData();
   const apiKey = process.env.FINNHUB_API_KEY?.trim();
-  const assets = await buildLiveMarketAssets(fallback.assets, apiKey);
+  // Crypto has its own live feed (cryptoProvider). The sample BTC/ETH/SOL rows in mockData must never
+  // ride along in the markets feed, or the brief, movers and change tracking pick up fake prices.
+  const assets = (await buildLiveMarketAssets(fallback.assets, apiKey)).filter((asset) => asset.category !== "Crypto");
   const liveRequiredAssets = assets.filter((asset) => isRequiredLiveAsset(asset.symbol) && asset.fallback === false);
   const missingRequiredSymbols = liveMarketProxies
     .map((proxy) => proxy.symbol)

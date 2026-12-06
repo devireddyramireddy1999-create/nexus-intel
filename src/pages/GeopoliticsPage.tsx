@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
-import { Crosshair, Globe2, ShieldAlert } from "lucide-react";
+import { Globe2, ShieldAlert } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { formatCoveredBy, formatPublishedTime } from "@/lib/utils";
 import { getCachedNewsData, getNewsData, type ApiMeta } from "@/services/backendApi";
 import type { IntelligenceStory, RiskSignal, WatchItem } from "@/types/intel";
+import { useRefreshKey } from "@/services/liveRefresh";
+import { Freshness } from "@/components/ui/freshness";
+import { LeadStory, StoryRow, StoryTile } from "@/components/news/StoryCards";
+import { LoadingCards } from "@/components/ui/page-skeleton";
+import { riskBadgeTone } from "@/lib/signalColors";
 
 export function GeopoliticsPage() {
   const [initialState] = useState(() => getCachedNewsState());
@@ -16,6 +20,7 @@ export function GeopoliticsPage() {
   const [meta, setMeta] = useState<ApiMeta | null>(initialState.meta);
   const [loading, setLoading] = useState(true);
 
+  const refreshKey = useRefreshKey("news");
   useEffect(() => {
     let active = true;
 
@@ -34,7 +39,9 @@ export function GeopoliticsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshKey]);
+
+  const geoStories = stories.filter((story) => story.section === "World" || story.section === "Geopolitics");
 
   return (
     <>
@@ -43,35 +50,13 @@ export function GeopoliticsPage() {
         title="Global Watch Floor"
         description="Regional pressure, shipping exposure, supply-chain sensitivity, and defense technology demand in one briefing surface."
         icon={Globe2}
-        badge={loading ? (meta?.stale ? "Last live snapshot — refreshing..." : "Loading live intelligence...") : meta?.fallback ? "Live feeds unavailable — fallback mode" : "Live RSS"}
+        badge={<Freshness feeds={["news"]} refreshable />}
       />
-      {meta?.error ? <p className="mb-4 text-xs text-nexus-ember">News backend unavailable after retries. Showing fallback mode.</p> : null}
-      {loading && !watch.length && !stories.length ? <p className="mb-4 text-sm text-muted-foreground">Warming live intelligence feeds...</p> : null}
-      <div className="grid gap-5 xl:grid-cols-[1.1fr_0.9fr]">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs uppercase tracking-[0.26em] text-nexus-champagne">Watchlist</p>
-                <CardTitle className="mt-1">Regional Pressure Points</CardTitle>
-              </div>
-              <Crosshair className="size-5 text-nexus-champagne" />
-            </div>
-          </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2">
-            {watch.map((item) => (
-              <article key={item.region} className="rounded-lg border border-primary/[0.14] bg-[#0a0a0a]/75 p-4">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <h2 className="text-lg font-semibold text-foreground">{item.region}</h2>
-                  <Badge variant={item.severity === "High" ? "warning" : "secondary"}>{item.severity}</Badge>
-                </div>
-                <p className="text-sm font-medium text-foreground">{item.title}</p>
-                <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.signal}</p>
-              </article>
-            ))}
-          </CardContent>
-        </Card>
-
+      {meta?.error ? <p className="mb-4 text-xs text-nexus-ember">News couldn't load. Showing the last saved data until it is back.</p> : null}
+      {loading && !watch.length && !stories.length ? <LoadingCards className="mb-5" /> : null}
+      {geoStories.length ? (
+        <div className="grid min-w-0 gap-5 xl:grid-cols-[1.6fr_1fr]">
+          <LeadStory story={geoStories[0]} />
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -84,44 +69,44 @@ export function GeopoliticsPage() {
               <div key={signal.label}>
                 <div className="mb-2 flex items-center justify-between">
                   <p className="text-sm font-medium text-foreground">{signal.label}</p>
-                  <Badge variant={signal.value > 65 ? "warning" : "secondary"}>{signal.posture}</Badge>
+                  <Badge variant={riskBadgeTone(signal.value)}>{signal.posture}</Badge>
                 </div>
-                <Progress value={signal.value} />
+                <Progress value={signal.value} tone="risk" />
                 <p className="mt-2 text-xs leading-5 text-muted-foreground">{signal.description}</p>
               </div>
             ))}
           </CardContent>
         </Card>
-      </div>
+        </div>
+      ) : null}
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        {stories
-          .filter((story) => story.section === "World" || story.section === "Geopolitics")
-          .map((story) => {
-            const coveredBy = formatCoveredBy(story.source, story.coveredBy);
-
+      {geoStories.length > 1 ? (
+        <div className="mt-5 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {geoStories.slice(1, 7).map((story) => {
+            const pressure = watch.find((item) => item.title === story.title);
             return (
-              <Card key={story.id}>
-                <CardHeader>
-                  <div className="flex items-center justify-between gap-3">
-                    <CardTitle>{story.title}</CardTitle>
-                    <Badge>{story.confidence}%</Badge>
-                  </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {story.source ?? "NEXUS"} / {formatPublishedTime(story.publishedAt)}
-                  </p>
-                  {coveredBy ? <p className="mt-1 text-xs text-muted-foreground/80">{coveredBy}</p> : null}
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm leading-6 text-muted-foreground">{story.summary}</p>
-                  <p className="mt-3 rounded-md border border-primary/[0.16] bg-[#0a0a0a]/70 p-3 text-sm leading-6 text-foreground">
-                    {story.impact}
-                  </p>
-                </CardContent>
-              </Card>
+              <StoryTile
+                key={story.id}
+                story={story}
+                kicker={pressure ? `${pressure.region}, ${pressure.severity}` : undefined}
+              />
             );
           })}
-      </div>
+        </div>
+      ) : null}
+
+      {geoStories.length > 7 ? (
+        <Card className="mt-5">
+          <CardHeader>
+            <CardTitle>More headlines</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {geoStories.slice(7, 14).map((story) => (
+              <StoryRow key={story.id} story={story} />
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
     </>
   );
 }

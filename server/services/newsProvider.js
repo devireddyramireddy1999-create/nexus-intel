@@ -4,7 +4,12 @@ import { geopoliticalWatch, riskSignals, techSignals, topStories } from "../data
 const RSS_TIMEOUT_MS = 12_000;
 const ARTICLES_PER_FEED = 8;
 const ARTICLES_PER_CATEGORY = 8;
+/** Indian market news keeps its own slots so US/global market stories don't crowd it out. */
+const ARTICLES_PER_REGION = 9;
+/** Within a region, no single outlet takes every slot. */
+const ARTICLES_PER_REGION_SOURCE = 3;
 
+/** Optional `limit`: most stories a single feed may contribute per refresh. */
 const rssFeeds = [
   {
     category: "world",
@@ -27,9 +32,60 @@ const rssFeeds = [
     url: "https://www.cnbc.com/id/100003114/device/rss/rss.html",
   },
   {
+    // Yahoo retired /news/rssindex (404). The per-symbol headline feed still works: S&P 500 + Nasdaq.
     category: "markets",
     name: "Yahoo Finance",
-    url: "https://finance.yahoo.com/news/rssindex",
+    // Mostly commentary pieces; keep it from crowding out CNBC's reporting.
+    limit: 3,
+    url: "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC,%5EIXIC&region=US&lang=en-US",
+  },
+  {
+    category: "markets",
+    region: "india",
+    name: "Economic Times",
+    url: "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms",
+  },
+  {
+    category: "markets",
+    region: "india",
+    name: "Livemint",
+    url: "https://www.livemint.com/rss/markets",
+  },
+  {
+    category: "business",
+    name: "BBC Business",
+    url: "https://feeds.bbci.co.uk/news/business/rss.xml",
+    limit: 4,
+  },
+  {
+    category: "business",
+    name: "CNBC Business",
+    url: "https://www.cnbc.com/id/10001147/device/rss/rss.html",
+    limit: 3,
+  },
+  {
+    category: "business",
+    region: "india",
+    name: "Economic Times Industry",
+    url: "https://economictimes.indiatimes.com/industry/rssfeeds/13352306.cms",
+  },
+  {
+    category: "crypto",
+    name: "CoinDesk",
+    url: "https://www.coindesk.com/arc/outboundfeeds/rss/",
+    limit: 3,
+  },
+  {
+    category: "crypto",
+    name: "Decrypt",
+    url: "https://decrypt.co/feed",
+    limit: 3,
+  },
+  {
+    category: "crypto",
+    name: "The Block",
+    url: "https://www.theblock.co/rss.xml",
+    limit: 3,
   },
   {
     category: "ai-tech",
@@ -44,6 +100,14 @@ const rssFeeds = [
 ];
 
 const parser = new Parser({
+  // Feed fields that can carry a story image (BBC, The Verge and others).
+  customFields: {
+    item: [
+      ["media:content", "mediaContent", { keepArray: true }],
+      ["media:thumbnail", "mediaThumbnail", { keepArray: true }],
+      ["content:encoded", "contentEncoded"],
+    ],
+  },
   headers: {
     "user-agent": "NEXUS-Intel/0.1",
   },
@@ -60,6 +124,7 @@ const categoryLabels = {
   markets: "Markets",
   "ai-tech": "AI & Tech",
   crypto: "Crypto",
+  business: "Business",
 };
 
 const categoryMap = {
@@ -68,6 +133,7 @@ const categoryMap = {
   Geopolitics: "geopolitics",
   "AI & Tech": "ai-tech",
   Crypto: "crypto",
+  Business: "business",
 };
 
 const riskBySentiment = {
@@ -96,6 +162,7 @@ const whyItMattersByCategory = {
   geopolitics: "This can affect security posture, supply chains, energy routes, defense demand, and regional risk premiums.",
   markets: "This can move rate expectations, dollar liquidity, commodities, and equity risk appetite.",
   crypto: "This can influence liquidity, risk appetite, and the relative bid for digital assets.",
+  business: "This can change earnings expectations, deal activity, and how investors value the companies involved.",
   "ai-tech": "This can affect AI infrastructure demand, chip supply chains, cybersecurity budgets, and platform competition.",
 };
 
@@ -104,6 +171,7 @@ const marketImpactByCategory = {
   geopolitics: "Energy, shipping, defense tech, semiconductors, and insurance costs are most exposed.",
   markets: "Index breadth, commodities, treasury yields, and USD-sensitive assets should react first.",
   crypto: "Crypto beta can strengthen when liquidity improves and weaken when dollar stress rises.",
+  business: "The companies named, their suppliers and sector peers are the first to reprice.",
   "ai-tech": "AI infrastructure, semiconductors, cloud, networking, power, and security names are the likely transmission channels.",
 };
 
@@ -223,7 +291,7 @@ const anglePatterns = [
 
 export async function getNews() {
   try {
-    const newsItems = await fetchRssNews();
+    const newsItems = await addStoryImages(await fetchRssNews());
 
     if (!newsItems.length) {
       throw new Error("RSS feeds returned no usable articles.");
@@ -275,7 +343,7 @@ async function fetchFeedArticles(feed) {
   const items = Array.isArray(parsedFeed.items) ? parsedFeed.items : [];
 
   return items
-    .slice(0, ARTICLES_PER_FEED)
+    .slice(0, feed.limit ?? ARTICLES_PER_FEED)
     .map((item, index) => normalizeRssArticle({ feed, item, index }))
     .filter((item) => item.title && item.url);
 }
@@ -302,7 +370,98 @@ function normalizeRssArticle({ feed, item, index }) {
     whyItMatters: whyItMattersByCategory[category],
     marketImpact: marketImpactByCategory[category],
     sourceType: "rss",
+    region: feed.region ?? null,
+    image: getFeedImage(item),
   };
+}
+
+/* ---------- story images ---------- */
+
+const IMAGE_CACHE_TTL_MS = 24 * 3600_000;
+const IMAGE_LOOKUP_BUDGET_MS = 3_500;
+const IMAGE_LOOKUPS_PER_REFRESH = 30;
+const imageCache = new Map();
+
+/** Generic logos and share placeholders are worse than no picture. */
+function isPlaceholderImage(url) {
+  // Judge the file name only: Livemint keeps real photos under a "/logo/" folder.
+  const file = String(url).split(/[?#]/)[0].split("/").pop() ?? "";
+  return /facebook-default/i.test(url) || /^(logo|default|placeholder|blank|spacer)\b|[-_](logo|default|placeholder)[-_.]|^1x1|\b1x1\b/i.test(file);
+}
+
+function getFeedImage(item) {
+  const candidates = [
+    ...(item.mediaContent ?? []).map((media) => media?.$?.url),
+    ...(item.mediaThumbnail ?? []).map((media) => media?.$?.url),
+    // Some feeds mislabel photo enclosures (Economic Times sends "video/wmv" for /photo/ URLs).
+    item.enclosure?.type?.startsWith?.("image") || /\.(jpe?g|png|webp)|\/photo\//i.test(item.enclosure?.url ?? "") ? item.enclosure?.url : null,
+    String(item.contentEncoded || item.content || "").match(/<img[^>]+src="([^"]+)"/i)?.[1],
+  ].filter((url) => typeof url === "string" && /^https:\/\//.test(url) && !isPlaceholderImage(url));
+  // BBC thumbnails come at 240px; the same image is available at 976px.
+  return candidates[0]?.replace(/(ichef\.bbci\.co\.uk\/[^/]+\/standard\/)\d+\//, "$1976/") ?? null;
+}
+
+/** Reads the article's share image (og:image), the same one link previews use. Cached for a day. */
+async function lookupArticleImage(url) {
+  const hit = imageCache.get(url);
+  if (hit && Date.now() - hit.at < IMAGE_CACHE_TTL_MS) return hit.image;
+  let image = null;
+  try {
+    const response = await fetch(url, {
+      headers: { "user-agent": "Mozilla/5.0 (compatible; NEXUS-Intel/0.1)" },
+      signal: AbortSignal.timeout(6_000),
+    });
+    if (response.ok) {
+      const html = (await response.text()).slice(0, 300_000);
+      // Try the share images first, then (when those are a generic logo, as NPR often uses) the first
+      // real photo in the article body.
+      const candidates = [
+        html.match(/<meta[^>]+property=["']og:image(?::url)?["'][^>]+content=["']([^"']+)/i)?.[1],
+        html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image/i)?.[1],
+        html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)/i)?.[1],
+        ...[...html.matchAll(/<img[^>]+src=["'](https:\/\/[^"']+\.(?:jpe?g|png|webp)(?:\?[^"']*)?)["']/gi)]
+          .map((match) => match[1])
+          .filter((src) => !/(icon|sprite|avatar|badge|pixel|tracking|logo|template|[-_]tile[-_]|_sq[-_.])/i.test(src))
+          // Skip thumbnails sized in the URL (NPR show logos: "-s100-c85" or "?s=100").
+          .filter((src) => !(Number(src.match(/[-_]s(\d{2,4})[-_]c\d+|[?&]s=(\d{2,4})\b/)?.slice(1).find(Boolean) ?? 9999) < 400))
+          .slice(0, 3),
+      ];
+      image =
+        candidates
+          .map((candidate) => candidate?.replace(/&amp;/g, "&"))
+          .find((candidate) => candidate && /^https:\/\//.test(candidate) && !isPlaceholderImage(candidate)) ?? null;
+    }
+  } catch {
+    // No picture for this one; the story still shows.
+  }
+  imageCache.set(url, { at: Date.now(), image });
+  return image;
+}
+
+/**
+ * Gives stories without a feed image their article's share image. Never holds up the news: lookups
+ * get a short budget, and anything slower lands in the cache for the next refresh.
+ */
+async function addStoryImages(items) {
+  // Skip articles already checked (cached), so lower-ranked stories also get their turn.
+  const missing = [...items]
+    .filter((item) => !item.image && item.url && /^https:\/\//.test(item.url))
+    .filter((item) => {
+      const hit = imageCache.get(item.url);
+      return !(hit && Date.now() - hit.at < IMAGE_CACHE_TTL_MS);
+    })
+    .sort((a, b) => b.importanceScore - a.importanceScore)
+    .slice(0, IMAGE_LOOKUPS_PER_REFRESH);
+
+  const lookups = missing.map((item) => lookupArticleImage(item.url).then((image) => ({ id: item.id, image })));
+  const budget = new Promise((resolve) => setTimeout(resolve, IMAGE_LOOKUP_BUDGET_MS, "timeout"));
+  await Promise.race([Promise.allSettled(lookups), budget]);
+
+  return items.map((item) => {
+    if (item.image) return item;
+    const cached = imageCache.get(item.url);
+    return cached?.image ? { ...item, image: cached.image } : { ...item, image: null };
+  });
 }
 
 function getFallbackNewsData() {
@@ -362,6 +521,8 @@ function buildStories(newsItems) {
       source: item.source,
       sourceType: item.sourceType,
       url: item.url,
+      image: item.image ?? null,
+      region: item.region ?? null,
       coveredBy: item.coveredBy,
       sourceCount: item.sourceCount,
     }));
@@ -425,7 +586,9 @@ function buildTechSignals(newsItems) {
   }));
 }
 
-function inferCategory({ source, summary, title, url }) {
+function inferCategory({ feedCategory, source, summary, title, url }) {
+  // Dedicated crypto and business desks keep their own section; keyword guessing never produced them.
+  if (feedCategory === "crypto" || feedCategory === "business") return feedCategory;
   const text = `${title} ${summary} ${source} ${url ?? ""}`.toLowerCase();
 
   if (hasCompanyMarketSignal(text)) return "markets";
@@ -453,11 +616,19 @@ function limitArticlesByCategory(newsItems) {
   const selected = [];
 
   for (const item of newsItems.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))) {
-    const count = counts.get(item.category) ?? 0;
-    if (count >= ARTICLES_PER_CATEGORY) continue;
+    const bucket = item.region ? `region:${item.region}` : item.category;
+    const limit = item.region ? ARTICLES_PER_REGION : ARTICLES_PER_CATEGORY;
+    const count = counts.get(bucket) ?? 0;
+    if (count >= limit) continue;
+    if (item.region) {
+      const sourceKey = `${bucket}:${item.source}`;
+      const sourceCount = counts.get(sourceKey) ?? 0;
+      if (sourceCount >= ARTICLES_PER_REGION_SOURCE) continue;
+      counts.set(sourceKey, sourceCount + 1);
+    }
 
     selected.push(item);
-    counts.set(item.category, count + 1);
+    counts.set(bucket, count + 1);
   }
 
   return selected;
@@ -531,6 +702,8 @@ function finalizeStoryCluster(cluster) {
 
   return {
     ...winner,
+    // If the leading outlet has no picture, borrow one from another outlet covering the story.
+    image: winner.image ?? cluster.articles.find((article) => article.image)?.image ?? null,
     id: `${winner.category}-${hashId(clusterKey || winner.id)}`,
     clusterKey,
     coveredBy: uniqueSources,
@@ -701,8 +874,21 @@ function uniqueValues(values) {
   return [...new Set(values.filter(Boolean))];
 }
 
+const HTML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", ndash: "–", mdash: "—", hellip: "…" };
+
+/** Feeds sometimes double-encode headlines ("S&amp;P 500"); decode named and numeric entities. */
+function decodeEntities(value) {
+  return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, code) => {
+    if (code[0] === "#") {
+      const point = code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+      return Number.isFinite(point) ? String.fromCodePoint(point) : match;
+    }
+    return HTML_ENTITIES[code.toLowerCase()] ?? match;
+  });
+}
+
 function cleanText(value) {
-  return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+  return typeof value === "string" ? decodeEntities(value).replace(/\s+/g, " ").trim() : "";
 }
 
 function cleanSummary(value) {
@@ -750,6 +936,8 @@ function getImportanceScore({ category, index, riskLevel, title }) {
     geopolitics: 78,
     markets: 74,
     "ai-tech": 76,
+    crypto: 74,
+    business: 73,
   };
   const riskBoost = {
     low: 0,
@@ -763,7 +951,7 @@ function getImportanceScore({ category, index, riskLevel, title }) {
     (category === "markets" && /\b(walmart|stocks|shares|earnings|inflation|central bank|treasury|oil|dollar|economy)\b/.test(normalized) ? 6 : 0) +
     (category === "ai-tech" && /\b(artificial intelligence|openai|nvidia|chip|semiconductor|cybersecurity)\b/.test(normalized) ? 5 : 0);
   const lowImpactPenalty = /\b(appoints|appointment|joins|hiring|promotion|board|chief people|executive appointment)\b/.test(normalized) ? 14 : 0;
-  const score = baseByCategory[category] + riskBoost[riskLevel] + lengthBoost + impactBoost - lowImpactPenalty - index;
+  const score = (baseByCategory[category] ?? 72) + riskBoost[riskLevel] + lengthBoost + impactBoost - lowImpactPenalty - index;
 
   return Math.max(55, Math.min(96, score));
 }

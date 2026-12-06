@@ -12,6 +12,7 @@ import {
   getNewsData,
 } from "@/services/backendApi";
 import { buildNexusJudgment } from "@/services/judgmentService";
+import { useRefreshKey } from "@/services/liveRefresh";
 import type { ChangeInsight, IntelligenceStory, MarketAsset, NexusJudgment, RiskSignal } from "@/types/intel";
 
 type NexusJudgmentCardProps = {
@@ -34,6 +35,7 @@ export function NexusJudgmentCard({ changeInsights = [] }: NexusJudgmentCardProp
   );
   const reasonCodes = useMemo(() => buildJudgmentReasons(inputs, changeInsights), [changeInsights, inputs]);
 
+  const refreshKey = useRefreshKey("markets", "crypto", "news");
   useEffect(() => {
     let active = true;
 
@@ -55,19 +57,19 @@ export function NexusJudgmentCard({ changeInsights = [] }: NexusJudgmentCardProp
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   return (
-    <Card className="relative overflow-hidden border-primary/[0.22] bg-[#080808]/90">
+    <Card className="relative overflow-hidden border-nexus-line bg-[#0b0e13]/90">
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-nexus-champagne/80 to-transparent" />
       <CardHeader className="pb-3">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="mb-2 flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.22em] text-nexus-champagne sm:tracking-[0.26em]">
+            <div className="mb-2 flex min-w-0 items-center gap-2 font-display text-sm font-semibold text-muted-foreground">
               <BrainCircuit className="size-4" />
               NEXUS Judgment
             </div>
-            <CardTitle className="text-lg">Decision Intelligence V1</CardTitle>
+            <CardTitle className="text-lg">Today's call</CardTitle>
           </div>
           <Badge variant={loading ? "secondary" : getPostureBadgeVariant(judgment)}>
             {loading ? "Reading signals" : judgment.riskPosture}
@@ -76,8 +78,8 @@ export function NexusJudgmentCard({ changeInsights = [] }: NexusJudgmentCardProp
       </CardHeader>
       <CardContent>
         <div className="grid min-w-0 gap-4 xl:grid-cols-[0.72fr_1.28fr]">
-          <div className="min-w-0 rounded-lg border border-primary/[0.14] bg-[#0a0a0a]/70 p-4">
-            <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Risk Posture</p>
+          <div className="min-w-0 rounded-[2px] border border-nexus-line bg-[#0d1117]/70 p-4">
+            <p className="text-[0.8rem] font-display tracking-wide text-muted-foreground">Risk Posture</p>
             <div className="mt-3 flex min-w-0 flex-wrap items-end gap-3">
               <p className="break-words text-3xl font-semibold text-foreground">{judgment.riskPosture}</p>
               <Badge variant="secondary">{judgment.marketMood}</Badge>
@@ -88,9 +90,9 @@ export function NexusJudgmentCard({ changeInsights = [] }: NexusJudgmentCardProp
           <div className="grid min-w-0 gap-3 md:grid-cols-3">
             <JudgmentRow icon={Target} label="Best Action" value={judgment.bestAction} strong />
             <JudgmentRow icon={EyeOff} label="Ignore" value={judgment.whatToIgnore} />
-            <div className="min-w-0 rounded-lg border border-primary/[0.14] bg-[#0a0a0a]/70 p-4">
-              <div className="mb-3 flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                <Radar className="size-4 text-nexus-champagne" />
+            <div className="min-w-0 rounded-[2px] border border-nexus-line bg-[#0d1117]/70 p-4">
+              <div className="mb-3 flex min-w-0 items-center gap-2 text-[0.8rem] font-display tracking-wide text-muted-foreground">
+                <Radar className="size-4 text-muted-foreground" />
                 Watch
               </div>
               <div className="flex min-w-0 flex-wrap gap-2">
@@ -103,9 +105,9 @@ export function NexusJudgmentCard({ changeInsights = [] }: NexusJudgmentCardProp
             </div>
           </div>
         </div>
-        <div className="mt-4 min-w-0 rounded-lg border border-primary/[0.14] bg-[#0a0a0a]/60 p-3">
-          <div className="mb-2 flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
-            <BrainCircuit className="size-4 text-nexus-champagne" />
+        <div className="mt-4 min-w-0 rounded-[2px] border border-nexus-line bg-[#0d1117]/60 p-3">
+          <div className="mb-2 flex min-w-0 items-center gap-2 text-[0.8rem] font-display tracking-wide text-muted-foreground">
+            <BrainCircuit className="size-4 text-muted-foreground" />
             Why this judgment
           </div>
           <div className="flex min-w-0 flex-wrap gap-2">
@@ -133,9 +135,9 @@ function JudgmentRow({
   value: string;
 }) {
   return (
-    <div className="min-w-0 rounded-lg border border-primary/[0.14] bg-[#0a0a0a]/70 p-4">
-      <div className="mb-3 flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
-        <Icon className="size-4 text-nexus-champagne" />
+    <div className="min-w-0 rounded-[2px] border border-nexus-line bg-[#0d1117]/70 p-4">
+      <div className="mb-3 flex min-w-0 items-center gap-2 text-[0.8rem] font-display tracking-wide text-muted-foreground">
+        <Icon className="size-4 text-muted-foreground" />
         {label}
       </div>
       <p className={strong ? "break-words text-base font-semibold leading-6 text-foreground" : "break-words text-sm leading-6 text-muted-foreground"}>

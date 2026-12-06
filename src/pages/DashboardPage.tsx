@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { BrainCircuit, Coins, Globe2, LayoutDashboard, Target } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CalendarDays, ChartCandlestick, Flag, MoonStar, Newspaper, Pause, Play, Scale, Siren, Square, Sun, Sunrise } from "lucide-react";
+import { BriefAudioPlayer } from "@/components/dashboard/BriefAudioPlayer";
 import { BriefingOutput } from "@/components/dashboard/BriefingOutput";
 import { CommandBar } from "@/components/dashboard/CommandBar";
 import { DailyBriefHero } from "@/components/dashboard/DailyBriefHero";
@@ -9,14 +10,19 @@ import { NexusJudgmentCard } from "@/components/dashboard/NexusJudgmentCard";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { PersonalReadCard } from "@/components/dashboard/PersonalReadCard";
 import { RiskMeter } from "@/components/dashboard/RiskMeter";
-import { SignalPanel } from "@/components/dashboard/SignalPanel";
 import { SmartAlertsCard } from "@/components/dashboard/SmartAlertsCard";
 import { TopStories } from "@/components/dashboard/TopStories";
-import { formatLocalTime } from "@/lib/utils";
+import { cn, formatLocalTime } from "@/lib/utils";
 import { briefingService } from "@/services/briefingService";
+import { useBriefingSpeech, type BriefingSpeech } from "@/services/briefingSpeech";
 import { CHANGE_INTELLIGENCE_EVENT, getChangeInsights } from "@/services/changeIntelligenceService";
 import { getPersonalContext } from "@/services/personalContextService";
 import type { BriefingMode, ChangeInsight, GeneratedBriefing } from "@/types/intel";
+import { Freshness } from "@/components/ui/freshness";
+import { WatchlistPanel } from "@/components/dashboard/WatchlistPanel";
+import { WhileAwayCard } from "@/components/dashboard/WhileAwayCard";
+import { CalendarPanel, NextUpStrip } from "@/components/dashboard/CalendarPanel";
+import { getGreeting, useGreeting, type DayPart } from "@/lib/greeting";
 
 const savedBriefingKey = "nexus-intel-last-briefing";
 
@@ -28,6 +34,8 @@ export function DashboardPage() {
   const [isSavedBriefing, setIsSavedBriefing] = useState(() => Boolean(readSavedBriefing()));
   const [copied, setCopied] = useState(false);
   const [changeInsights, setChangeInsights] = useState<ChangeInsight[]>(() => getChangeInsights());
+  const [section, setSection] = useDashboardSection();
+  const { greeting, dayPart, dateLabel } = useGreeting();
 
   useEffect(() => {
     const handleChangeIntelligence = () => {
@@ -100,118 +108,263 @@ export function DashboardPage() {
 
   const topChangeInsights = selectCommandBriefInsights(changeInsights);
   const hasBriefing = Boolean(briefing);
+  const speech = useBriefingSpeech(briefing, topChangeInsights);
 
   return (
     <>
       <PageHeader
-        eyebrow="NEXUS Intel"
-        title="Daily Command Brief"
-        description="What changed, what matters, and what to do next."
-        icon={LayoutDashboard}
-        badge="PWA ready"
+        eyebrow="Daily Command Brief"
+        title={greeting}
+        description={`${dateLabel}. Here's what changed, what matters, and what to do next.`}
+        icon={dayPartIcons[dayPart]}
+        badge={<Freshness feeds={["markets", "crypto", "news"]} refreshable />}
       />
 
-      <div className="grid gap-5">
-        <section aria-label="Daily command ritual" className="grid min-w-0 gap-5">
-          <div className={hasBriefing ? "order-7 min-w-0 sm:order-1" : "order-1 min-w-0"}>
-            <CommandBar
-              hasBriefing={hasBriefing}
-              mode={mode}
-              onGenerateMorning={handleGenerateMorningBrief}
-              onModeChange={setMode}
-              onRefreshBrief={handleRefresh}
-              onSubmit={handleCommand}
-              isLoading={isGenerating}
-            />
-          </div>
-          <div className={hasBriefing ? "order-1 min-w-0 sm:order-2" : "order-2 min-w-0"}>
-            <DailyBriefHero briefing={briefing} mode={mode} />
-          </div>
-          <div className={hasBriefing ? "glass-card order-2 min-w-0 rounded-lg p-4 sm:order-3 sm:p-5" : "glass-card order-3 min-w-0 rounded-lg p-4 sm:p-5"}>
-            <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="break-words text-xs font-semibold uppercase tracking-[0.22em] text-nexus-champagne sm:tracking-[0.26em]">
-                  What Changed
-                </p>
-                <h2 className="mt-1 break-words text-lg font-semibold text-foreground">Latest movement since the last snapshot</h2>
-              </div>
-              <span className="shrink-0 rounded-md border border-primary/[0.18] bg-[#0a0a0a]/75 px-3 py-1 text-xs uppercase tracking-[0.16em] text-muted-foreground">
-                Top signals
-              </span>
-            </div>
-            {topChangeInsights.length ? (
-              <ul className="grid min-w-0 gap-2 lg:grid-cols-3">
-                {topChangeInsights.map((insight) => (
-                  <li
-                    key={`${insight.classification}-${insight.text}`}
-                    className="min-w-0 rounded-md border border-primary/[0.14] bg-[#0a0a0a]/75 p-3 text-sm leading-6 text-foreground"
-                  >
-                    <p className="mb-1 break-words text-xs font-semibold uppercase tracking-[0.16em] text-primary">{insight.label}</p>
-                    <p className="min-w-0 break-words text-muted-foreground">{insight.text}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="break-words text-sm leading-6 text-muted-foreground">
-                Warming the comparison layer. NEXUS will summarize meaningful changes after the first live snapshot.
-              </p>
-            )}
-          </div>
-          <div className={hasBriefing ? "order-3 min-w-0 sm:order-4" : "order-4 min-w-0"}>
-            <NexusJudgmentCard changeInsights={changeInsights} />
-          </div>
-          <div className={hasBriefing ? "order-4 min-w-0 sm:order-5" : "order-5 min-w-0"}>
-            <PersonalReadCard changeInsights={changeInsights} />
-          </div>
-          <div className={hasBriefing ? "order-5 min-w-0 sm:order-6" : "order-6 min-w-0"}>
-            <CarryForwardCard />
-          </div>
-          <div className={hasBriefing ? "order-6 min-w-0 sm:order-7" : "order-7 min-w-0"}>
-            <EndOfDayDebriefCard />
-          </div>
-        </section>
+      <SectionTabs active={section} onChange={setSection} speech={speech} />
 
-        <SmartAlertsCard changeInsights={changeInsights} />
-        <MarketSnapshot />
-
-        <div className="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[0.9fr_1.1fr]">
-          <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
-            <div className="order-1 min-w-0 xl:order-none">
-              <RiskMeter />
-            </div>
-            <div className="order-3 min-w-0 xl:order-none">
-              <SignalPanel title="Geopolitical Watch" eyebrow="Global Grid" icon={Globe2} variant="geo" />
-            </div>
-            <div className="order-4 min-w-0 xl:order-none">
-              <SignalPanel title="Crypto Radar" eyebrow="On-Chain" icon={Coins} variant="crypto" />
-            </div>
-            <div className="order-5 min-w-0 xl:order-none">
-              <SignalPanel title="AI & Tech Signals" eyebrow="Machine Layer" icon={BrainCircuit} variant="tech" />
-            </div>
-          </div>
-
-          <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
-            <div className="order-2 min-w-0 xl:order-none">
-              <TopStories />
-            </div>
-          </div>
-        </div>
-
-        <SignalPanel title="Sample Priority Stack" eyebrow="Local Priorities" icon={Target} variant="priority" />
-
-        <BriefingOutput
-          briefing={briefing}
-          changeInsights={changeInsights}
-          error={commandError}
+      <SectionPanel id="brief" active={section}>
+        <WhileAwayCard />
+        <NextUpStrip onOpen={() => setSection("calendar")} />
+        <CommandBar
+          hasBriefing={hasBriefing}
+          mode={mode}
+          onGenerateMorning={handleGenerateMorningBrief}
+          onModeChange={setMode}
+          onRefreshBrief={handleRefresh}
+          onSubmit={handleCommand}
           isLoading={isGenerating}
-          isSavedBriefing={isSavedBriefing}
-          onClear={handleClearBrief}
-          copied={copied}
-          onCopy={handleCopyBrief}
-          onRefresh={handleRefresh}
         />
-      </div>
+        <BriefAudioPlayer speech={speech} />
+        <DailyBriefHero briefing={briefing} mode={mode} />
+        <WhatChanged insights={topChangeInsights} />
+        {hasBriefing || isGenerating || commandError ? (
+          <BriefingOutput
+            briefing={briefing}
+            changeInsights={changeInsights}
+            error={commandError}
+            isLoading={isGenerating}
+            isSavedBriefing={isSavedBriefing}
+            onClear={handleClearBrief}
+            copied={copied}
+            onCopy={handleCopyBrief}
+            onRefresh={handleRefresh}
+          />
+        ) : null}
+      </SectionPanel>
+
+      <SectionPanel id="judgment" active={section}>
+        <NexusJudgmentCard changeInsights={changeInsights} />
+        <PersonalReadCard changeInsights={changeInsights} />
+      </SectionPanel>
+
+      <SectionPanel id="alerts" active={section}>
+        <SmartAlertsCard changeInsights={changeInsights} />
+        <RiskMeter />
+      </SectionPanel>
+
+      <SectionPanel id="markets" active={section}>
+        <WatchlistPanel compact />
+        <MarketSnapshot />
+      </SectionPanel>
+
+      <SectionPanel id="news" active={section}>
+        <TopStories />
+      </SectionPanel>
+
+      <SectionPanel id="calendar" active={section}>
+        <CalendarPanel />
+      </SectionPanel>
+
+      <SectionPanel id="debrief" active={section}>
+        <CarryForwardCard />
+        <EndOfDayDebriefCard />
+      </SectionPanel>
     </>
+  );
+}
+
+// Ordered by urgency when the app opens: start of day, what needs attention now, what to do,
+// prices, the world, what's coming, and the end-of-day loop last.
+const sections = [
+  { id: "brief", label: "Brief", icon: Flag },
+  { id: "alerts", label: "Alerts", icon: Siren },
+  { id: "judgment", label: "Judgment", icon: Scale },
+  { id: "markets", label: "Markets", icon: ChartCandlestick },
+  { id: "news", label: "News", icon: Newspaper },
+  { id: "calendar", label: "Calendar", icon: CalendarDays },
+  { id: "debrief", label: "Debrief", icon: MoonStar },
+] as const;
+
+type SectionId = (typeof sections)[number]["id"];
+
+function readSectionFromHash(): SectionId {
+  const hash = window.location.hash.replace("#", "");
+  return sections.some((item) => item.id === hash) ? (hash as SectionId) : "brief";
+}
+
+function useDashboardSection() {
+  const [section, setSectionState] = useState<SectionId>(() => readSectionFromHash());
+
+  useEffect(() => {
+    const onHash = () => setSectionState(readSectionFromHash());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  const setSection = (next: SectionId) => {
+    setSectionState(next);
+    window.history.replaceState(null, "", `#${next}`);
+    // Keep the tab strip in view: if you'd scrolled past it, the new tab opens right under it
+    // instead of jumping all the way back to the greeting.
+    const strip = document.querySelector<HTMLElement>("[data-section-strip]");
+    const stripTop = strip ? strip.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(strip).top) || 0) : 0;
+    if (window.scrollY > stripTop) window.scrollTo({ top: stripTop, behavior: "auto" });
+  };
+
+  return [section, setSection] as const;
+}
+
+function SectionTabs({ active, onChange, speech }: { active: SectionId; onChange: (id: SectionId) => void; speech: BriefingSpeech }) {
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  // On narrow screens the tab strip scrolls sideways; keep the selected tab fully visible.
+  useEffect(() => {
+    const tab = refs.current[sections.findIndex((item) => item.id === active)];
+    const strip = tab?.parentElement;
+    if (!tab || !strip) return;
+    const left = tab.offsetLeft - strip.offsetLeft;
+    if (left < strip.scrollLeft || left + tab.offsetWidth > strip.scrollLeft + strip.clientWidth) {
+      strip.scrollTo({ left: Math.max(0, left - 16), behavior: "auto" });
+    }
+  }, [active]);
+
+  const onKeyDown = (event: React.KeyboardEvent, index: number) => {
+    const last = sections.length - 1;
+    const nextIndex =
+      event.key === "ArrowRight" ? (index === last ? 0 : index + 1)
+      : event.key === "ArrowLeft" ? (index === 0 ? last : index - 1)
+      : event.key === "Home" ? 0
+      : event.key === "End" ? last
+      : null;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    onChange(sections[nextIndex].id);
+    refs.current[nextIndex]?.focus();
+  };
+
+  return (
+    <div data-section-strip className="sticky top-[calc(var(--mobile-header-h)+var(--safe-top))] z-20 -mx-3 mb-6 border-y border-nexus-line bg-[#07090d]/95 px-3 backdrop-blur-xl sm:-mx-6 sm:px-6 lg:top-0 lg:mx-0 lg:border lg:px-0">
+      <div className="flex min-w-0 items-stretch">
+      <div role="tablist" aria-label="Dashboard sections" className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {sections.map((item, index) => {
+          const Icon = item.icon;
+          const selected = item.id === active;
+          return (
+            <button
+              key={item.id}
+              ref={(node) => {
+                refs.current[index] = node;
+              }}
+              type="button"
+              role="tab"
+              id={`tab-${item.id}`}
+              aria-selected={selected}
+              aria-controls={`panel-${item.id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => onChange(item.id)}
+              onKeyDown={(event) => onKeyDown(event, index)}
+              className={cn(
+                // Quiet highlight: white label and a thin red underline inset to the text. No glow, no fill.
+                "relative flex h-12 shrink-0 items-center gap-2 px-4 font-display text-sm font-semibold sm:px-5",
+                "after:absolute after:inset-x-4 after:bottom-0 after:h-[2px] after:bg-transparent focus-visible:-outline-offset-2 sm:after:inset-x-5",
+                selected ? "text-white after:bg-primary" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon className={cn("size-4", selected ? "text-white" : "text-muted-foreground/70")} />
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+      {active !== "brief" && (speech.status === "playing" || speech.status === "loading" || speech.status === "paused") ? (
+        <NowReading speech={speech} onOpen={() => onChange("brief")} />
+      ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Keeps the brief's audio controllable from any tab, so speech never plays without a visible control. */
+function NowReading({ speech, onOpen }: { speech: BriefingSpeech; onOpen: () => void }) {
+  const playing = speech.status === "playing" || speech.status === "loading";
+  return (
+    <div className="flex shrink-0 items-center gap-1 border-l border-nexus-line pl-2 lg:pr-2">
+      <button
+        type="button"
+        onClick={playing ? speech.pause : speech.play}
+        aria-label={playing ? "Pause reading" : "Resume reading"}
+        className="flex size-8 items-center justify-center bg-primary text-white"
+      >
+        {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
+      </button>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="hidden max-w-[9rem] truncate px-1 text-left font-display text-xs font-semibold text-muted-foreground hover:text-white sm:block"
+      >
+        {speech.segments[speech.currentSegment]?.title ?? "Brief"}
+      </button>
+      <button
+        type="button"
+        onClick={speech.stop}
+        aria-label="Stop reading"
+        className="flex size-8 items-center justify-center text-muted-foreground hover:text-white"
+      >
+        <Square className="size-3.5" />
+      </button>
+    </div>
+  );
+}
+
+
+function SectionPanel({ id, active, children }: { id: SectionId; active: SectionId; children: React.ReactNode }) {
+  const selected = id === active;
+  return (
+    <section
+      role="tabpanel"
+      id={`panel-${id}`}
+      aria-labelledby={`tab-${id}`}
+      hidden={!selected}
+      // nexus-enter replays each time the panel is shown (display none → grid restarts the animation).
+      className={cn("min-w-0 gap-5", selected ? "grid nexus-enter" : "hidden")}
+    >
+      {children}
+    </section>
+  );
+}
+
+function WhatChanged({ insights }: { insights: CommandBriefInsight[] }) {
+  return (
+    <div className="glass-card min-w-0 p-4 sm:p-5">
+      <h2 className="mb-3 font-display text-lg font-semibold text-foreground">What changed since the last snapshot</h2>
+      {insights.length ? (
+        <ul className="grid min-w-0 border border-nexus-line lg:grid-cols-3">
+          {insights.map((insight) => (
+            <li
+              key={`${insight.classification}-${insight.text}`}
+              className="min-w-0 border-b border-nexus-line p-3 text-sm leading-6 last:border-b-0 lg:border-b-0 lg:border-r lg:last:border-r-0"
+            >
+              <p className="mb-1 font-display text-sm font-semibold text-foreground">{insight.label}</p>
+              <p className="min-w-0 break-words text-muted-foreground">{insight.text}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm leading-6 text-muted-foreground">
+          Nothing to compare yet. Changes appear here after the first live snapshot.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -312,11 +465,14 @@ function normalizeCommand(command: string) {
   return command.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+const dayPartIcons: Record<DayPart, typeof Sun> = {
+  morning: Sunrise,
+  afternoon: Sun,
+  evening: MoonStar,
+};
+
 function getLocalGreeting(date = new Date()) {
-  const hour = date.getHours();
-  if (hour < 12) return "Good morning, Ram.";
-  if (hour < 17) return "Good afternoon, Ram.";
-  return "Good evening, Ram.";
+  return `${getGreeting(date)}.`;
 }
 
 function readSavedBriefing() {

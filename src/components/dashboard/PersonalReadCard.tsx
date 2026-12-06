@@ -17,6 +17,7 @@ import {
   hasPersonalContext,
   PERSONAL_CONTEXT_EVENT,
 } from "@/services/personalContextService";
+import { useRefreshKey } from "@/services/liveRefresh";
 import type { ChangeInsight, IntelligenceStory, MarketAsset, PersonalContext, RiskSignal } from "@/types/intel";
 
 type PersonalReadCardProps = {
@@ -48,6 +49,7 @@ export function PersonalReadCard({ changeInsights = [] }: PersonalReadCardProps)
     return () => window.removeEventListener(PERSONAL_CONTEXT_EVENT, handlePersonalContext);
   }, []);
 
+  const refreshKey = useRefreshKey("markets", "crypto", "news");
   useEffect(() => {
     let active = true;
 
@@ -69,18 +71,18 @@ export function PersonalReadCard({ changeInsights = [] }: PersonalReadCardProps)
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   return (
     <Card>
       <CardHeader>
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="mb-2 flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.22em] text-nexus-champagne sm:tracking-[0.26em]">
+            <div className="mb-2 flex min-w-0 items-center gap-2 font-display text-sm font-semibold text-muted-foreground">
               <UserRound className="size-4" />
               Personal Read
             </div>
-            <CardTitle>Ram Command Layer</CardTitle>
+            <CardTitle>How today affects you</CardTitle>
           </div>
           <Badge variant={contextActive ? "success" : "secondary"}>
             {loading ? "Reading" : contextActive ? "Context active" : "Context needed"}
@@ -114,9 +116,9 @@ function PersonalReadItem({
   value: string;
 }) {
   return (
-    <div className={`min-w-0 rounded-lg border border-primary/[0.14] bg-[#0a0a0a]/75 p-3 ${className}`}>
-      <div className="mb-2 flex min-w-0 items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground">
-        <Icon className="size-4 shrink-0 text-nexus-champagne" />
+    <div className={`min-w-0 rounded-[2px] border border-nexus-line bg-[#0d1117]/75 p-3 ${className}`}>
+      <div className="mb-2 flex min-w-0 items-center gap-2 text-[0.8rem] font-display tracking-wide text-muted-foreground">
+        <Icon className="size-4 shrink-0 text-muted-foreground" />
         {label}
       </div>
       <p className={strong ? "break-words text-sm font-semibold leading-6 text-foreground" : "break-words text-sm leading-6 text-muted-foreground"}>
