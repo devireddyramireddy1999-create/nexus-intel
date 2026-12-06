@@ -123,7 +123,7 @@ export function BriefingOutput({
                   <p className="text-sm font-display tracking-wide text-muted-foreground">{briefing.mode} mode</p>
                   <span className="text-xs text-muted-foreground">
                     {isSavedBriefing ? "Last briefing" : "Generated"} {generatedTime}
-                    {briefing.dataQuality ? ` / Data quality: ${briefing.dataQuality}` : ""}
+                    {briefing.dataQuality ? `, data quality ${briefing.dataQuality.length > 12 ? "Low" : briefing.dataQuality}` : ""}
                   </span>
                 </div>
                 <p className="mt-2 break-words text-base font-semibold leading-7 text-foreground sm:text-lg">{briefing.headline}</p>

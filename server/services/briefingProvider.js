@@ -6,7 +6,8 @@ import { getNews } from "./newsProvider.js";
 
 const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
 const OPENAI_TIMEOUT_MS = 25_000;
-const OPENAI_MODEL = process.env.OPENAI_MODEL ?? "gpt-4o-mini";
+const OPENAI_MODEL = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
+const IS_REASONING_MODEL = /^(o\d|gpt-5)/i.test(OPENAI_MODEL);
 const PERSONAL_CONTEXT_EMPTY_MESSAGE = "Personal context is not set yet. Add your goals to unlock personalized reads.";
 const LOW_DATA_QUALITY_MESSAGE = "Signal quality is limited; treat this brief as directional.";
 const NO_MAJOR_WORLD_SHIFT_MESSAGE = "No major global regime shift detected; current risk is mostly market and headline-driven.";
@@ -140,8 +141,10 @@ async function requestOpenAIBriefing({ apiKey, context, mode }) {
             content: JSON.stringify(buildPromptPayload(context, mode)),
           },
         ],
-        max_output_tokens: mode === "deep" ? 1800 : mode === "quick" ? 900 : 1300,
+        // Reasoning models (o-series, gpt-5) spend part of the budget thinking, so they get more room.
+        max_output_tokens: (mode === "deep" ? 1800 : mode === "quick" ? 900 : 1300) + (IS_REASONING_MODEL ? 3000 : 0),
         model: OPENAI_MODEL,
+        ...(IS_REASONING_MODEL ? { reasoning: { effort: "low" } } : {}),
         text: {
           format: {
             name: "nexus_daily_briefing",
@@ -164,6 +167,9 @@ async function requestOpenAIBriefing({ apiKey, context, mode }) {
     }
 
     const payload = await response.json();
+    if (payload?.status === "incomplete") {
+      throw new Error(`OpenAI brief was cut short (${payload.incomplete_details?.reason ?? "incomplete"}).`);
+    }
     const content = extractResponseText(payload);
     const parsed = JSON.parse(content);
 
@@ -303,7 +309,12 @@ function buildPromptPayload(context, mode) {
       "Action list must contain 3 to 5 tactical watch items for today, not generic productivity advice.",
       "If any crypto 24h change is unavailable, do not say to use 24h changes as a risk-temperature or momentum check.",
       "Mention live proxy symbols when discussing SPX, NDX, XAU, or WTI if relevant.",
-      `Include one 'Confidence / Data Quality: ...' sentence in the Executive Summary. If quality is Low, use this exact wording after the label: ${LOW_DATA_QUALITY_MESSAGE}`,
+      "Do not mention data quality or confidence levels; the app shows them separately.",
+      "Say each thing once. The Executive Summary gives the top story and the market reaction in two or three sentences. Later sections must add new information, never restate a sentence or story already covered. If a section has nothing new, give one short sentence saying so.",
+      "Quote prices only in Market Snapshot and Crypto Watch. Other sections describe direction in words (rising, falling, mixed) without repeating numbers.",
+      "Write plain English that sounds natural read aloud: short sentences, no ticker-to-index mappings, no slashes, at most one source name per sentence.",
+      "The headline is one short line (under 12 words) naming today's main development, not a generic market phrase.",
+      "Action list items must each be a different, specific thing to watch today, written as one short sentence without prices.",
     ],
   };
 }
@@ -351,89 +362,79 @@ const briefingJsonSchema = {
 };
 
 function validateAiBriefing(value, context) {
-  const requiredStringKeys = [
-    "headline",
-    "greeting",
-    "executiveSummary",
-    "worldSituation",
-    "geopoliticalRisk",
-    "marketSnapshot",
-    "cryptoWatch",
-    "aiTechSignals",
-    "personalPriorityRecommendation",
-  ];
-
-  for (const key of requiredStringKeys) {
+  for (const key of ["headline", "executiveSummary"]) {
     if (typeof value?.[key] !== "string" || !value[key].trim()) {
       throw new Error(`OpenAI briefing response missing ${key}.`);
     }
   }
 
-  if (!Array.isArray(value.actionListForTheDay) || !value.actionListForTheDay.every((item) => typeof item === "string" && item.trim())) {
-    throw new Error("OpenAI briefing response missing action list.");
-  }
-
-  if (!Array.isArray(value.nexusRead) || !value.nexusRead.every((item) => typeof item === "string" && item.trim())) {
-    throw new Error("OpenAI briefing response missing NEXUS Read.");
-  }
-
-  if (!Array.isArray(value.personalCommand) || !value.personalCommand.every((item) => typeof item === "string" && item.trim())) {
-    throw new Error("OpenAI briefing response missing Personal Command.");
-  }
-
-  const feedQuality = getFeedQuality(context);
-  const executiveSummary = sanitizeUserFacingText(ensureDataQualityLine(value.executiveSummary, feedQuality));
-  const cryptoWatch = stripSirHonorific(mergeRequiredReadout(buildCryptoWatchText(context), value.cryptoWatch));
+  // A section the model left empty is filled with a short honest line instead of discarding the whole brief.
+  const text = (key, fallback) => (typeof value?.[key] === "string" && value[key].trim() ? value[key] : fallback);
   const greeting = context.requiredGreeting ?? getGreetingForCommand(context.normalizedCommand);
-  const marketSnapshot = stripSirHonorific(mergeRequiredReadout(buildMarketProxySnapshotText(context), value.marketSnapshot));
-  const personalPriorityRecommendation = context.personalPriorities?.length
-    ? sanitizeUserFacingText(value.personalPriorityRecommendation)
-    : buildPersonalPriorityRecommendation(context, PERSONAL_CONTEXT_EMPTY_MESSAGE);
-  const actionListForTheDay = buildTacticalActionList(context, value.actionListForTheDay).slice(0, 5).map(sanitizeUserFacingText);
   const nexusJudgment = buildBriefingJudgment(context);
-  const nexusRead = formatNexusReadItems(nexusJudgment).map(sanitizeUserFacingText);
-  const personalCommand = buildPersonalCommandItems(context, nexusJudgment).map(sanitizeUserFacingText);
 
   return {
-    ...value,
-    actionListForTheDay,
-    cryptoWatch: sanitizeUserFacingText(cryptoWatch),
-    executiveSummary,
+    actionListForTheDay: buildActionList(context, value.actionListForTheDay),
+    aiTechSignals: sanitizeUserFacingText(text("aiTechSignals", "No major AI or chip news stands out today.")),
+    cryptoWatch: sanitizeUserFacingText(stripSirHonorific(mergeRequiredReadout(buildCryptoWatchText(context), value.cryptoWatch))),
+    executiveSummary: sanitizeUserFacingText(stripDataQualityLine(value.executiveSummary)),
+    geopoliticalRisk: sanitizeUserFacingText(text("geopoliticalRisk", "No new geopolitical development stands out today.")),
     greeting,
     headline: sanitizeUserFacingText(value.headline),
-    geopoliticalRisk: sanitizeUserFacingText(value.geopoliticalRisk),
-    aiTechSignals: sanitizeUserFacingText(value.aiTechSignals),
-    marketSnapshot: sanitizeUserFacingText(marketSnapshot),
-    nexusRead,
-    personalCommand,
-    personalPriorityRecommendation,
-    worldSituation: buildWorldSituationText(context, value.worldSituation),
+    marketSnapshot: sanitizeUserFacingText(stripSirHonorific(mergeRequiredReadout(buildMarketProxySnapshotText(context), value.marketSnapshot))),
+    nexusRead: formatNexusReadItems(nexusJudgment).map(sanitizeUserFacingText),
+    personalCommand: buildPersonalCommandItems(context, nexusJudgment).map(sanitizeUserFacingText),
+    personalPriorityRecommendation: context.personalPriorities?.length
+      ? sanitizeUserFacingText(text("personalPriorityRecommendation", ""))
+      : buildPersonalPriorityRecommendation(context, PERSONAL_CONTEXT_EMPTY_MESSAGE),
+    worldSituation: buildWorldSituationText(context, text("worldSituation", "")),
   };
 }
 
 function mapAiBriefingToUiBriefing(briefing, mode, generatedAt = new Date().toISOString(), dataQuality = "Low") {
-  const displayDataQuality = getDataQualityDisplay(dataQuality);
   const sections = [
-    { title: sectionTitles.greeting, items: [sanitizeUserFacingText(briefing.greeting)] },
-    { title: sectionTitles.executiveSummary, items: [sanitizeUserFacingText(briefing.executiveSummary)] },
-    { title: sectionTitles.nexusRead, items: briefing.nexusRead.map(sanitizeUserFacingText) },
-    { title: sectionTitles.worldSituation, items: [sanitizeUserFacingText(briefing.worldSituation)] },
-    { title: sectionTitles.geopoliticalRisk, items: [sanitizeUserFacingText(briefing.geopoliticalRisk)] },
-    { title: sectionTitles.marketSnapshot, items: [sanitizeUserFacingText(briefing.marketSnapshot)] },
-    { title: sectionTitles.cryptoWatch, items: [sanitizeUserFacingText(briefing.cryptoWatch)] },
-    { title: sectionTitles.aiTechSignals, items: [sanitizeUserFacingText(briefing.aiTechSignals)] },
-    { title: sectionTitles.personalPriorityRecommendation, items: [sanitizeUserFacingText(briefing.personalPriorityRecommendation)] },
-    { title: sectionTitles.personalCommand, items: briefing.personalCommand.map(sanitizeUserFacingText) },
-    { title: sectionTitles.actionListForTheDay, items: briefing.actionListForTheDay.map(sanitizeUserFacingText) },
+    { title: sectionTitles.greeting, items: [briefing.greeting] },
+    { title: sectionTitles.executiveSummary, items: [briefing.executiveSummary] },
+    { title: sectionTitles.nexusRead, items: briefing.nexusRead },
+    { title: sectionTitles.worldSituation, items: [briefing.worldSituation] },
+    { title: sectionTitles.geopoliticalRisk, items: [briefing.geopoliticalRisk] },
+    { title: sectionTitles.marketSnapshot, items: [briefing.marketSnapshot] },
+    { title: sectionTitles.cryptoWatch, items: [briefing.cryptoWatch] },
+    { title: sectionTitles.aiTechSignals, items: [briefing.aiTechSignals] },
+    { title: sectionTitles.personalPriorityRecommendation, items: [briefing.personalPriorityRecommendation] },
+    { title: sectionTitles.personalCommand, items: briefing.personalCommand },
+    { title: sectionTitles.actionListForTheDay, items: briefing.actionListForTheDay },
   ];
 
   return {
-    dataQuality: displayDataQuality,
+    dataQuality: getDataQualityDisplay(dataQuality),
     mode,
     generatedAt,
     headline: sanitizeUserFacingText(briefing.headline),
-    sections: mode === "quick" ? sections.slice(0, 5) : sections,
+    sections: removeRepeats(mode === "quick" ? sections.slice(0, 5) : sections),
   };
+}
+
+/**
+ * Each sentence is said once across the whole brief: a later copy (or near-copy) is dropped, and a
+ * section left with nothing new disappears. Section-level items stay whole when nothing repeats.
+ */
+function removeRepeats(sections) {
+  const said = [];
+  return sections
+    .map((section) => {
+      const items = (section.items ?? [])
+        .filter((item) => typeof item === "string")
+        .map((item) => sanitizeUserFacingText(item))
+        .map((item) => {
+          const fresh = uniqueSentences(splitSentences(item), said);
+          said.push(...fresh);
+          return fresh.join(" ");
+        })
+        .filter(Boolean);
+      return { title: section.title, items };
+    })
+    .filter((section) => section.items.length);
 }
 
 function buildFallbackBriefing({ context, mode, reason }) {
@@ -456,31 +457,41 @@ function buildFallbackBriefing({ context, mode, reason }) {
   const personalCommand = buildPersonalCommandItems(context, nexusJudgment);
   const fallback = {
     actionListForTheDay: buildTacticalActionList(context, newsItems),
-    aiTechSignals: aiStory
-      ? `${aiStory.source}: ${aiStory.summary} ${aiStory.marketImpact}`
+    aiTechSignals: aiStory && aiStory !== geoStory && aiStory !== worldStory
+      ? `${aiStory.summary || aiStory.title} (${aiStory.source})`
       : techSignals.slice(0, 2).map((signal) => `${signal.label}: ${signal.detail}`).join(" "),
     cryptoWatch: buildCryptoWatchText(context),
     executiveSummary: buildFallbackExecutiveSummary({ context, newsItems, strongest, weakest, topStory }),
     geopoliticalRisk: geoStory
-      ? `${geoStory.title} (${geoStory.source}): ${geoStory.summary} ${geoStory.whyItMatters} ${geoStory.marketImpact}`
-      : "Geopolitical risk should be monitored through energy, shipping, and defense channels.",
+      ? `${geoStory.summary || geoStory.title} (${geoStory.source}) ${geoStory.whyItMatters ?? ""}`
+      : "No new geopolitical development stands out today.",
     greeting: context.requiredGreeting ?? getGreetingForCommand(context.normalizedCommand),
-    headline: "Morning signal: live feeds are online; keep risk disciplined while the news and market picture updates.",
+    headline: leadHeadline(worldStory ?? topStory, context),
     marketSnapshot:
       strongest && weakest
-        ? `${buildMarketProxySnapshotText(context)} ${strongest.name} is the positive signal at ${formatSigned(strongest.change)}. ${weakest.name} is the pressure point at ${formatSigned(weakest.change)}. ${marketStory ? `${marketStory.title} (${marketStory.source}) is the highest-ranked market story. ` : ""}Proxy data remains the live market lens.`
+        ? `${buildMarketProxySnapshotText(context)} ${marketStory && marketStory !== topStory ? `${shortTitle(marketStory.title)} (${marketStory.source}) is the main market story.` : ""}`
         : "Market data is available, but no complete strongest or weakest signal was identified.",
     nexusRead,
     personalCommand,
     personalPriorityRecommendation: priority
       ? `${priority.title}: ${priority.nextAction}`
       : buildPersonalPriorityRecommendation(context, PERSONAL_CONTEXT_EMPTY_MESSAGE),
-    worldSituation: worldStory
+    // The same story is not told twice: World Situation steps aside when it would repeat Geopolitical Risk.
+    worldSituation: worldStory && worldStory !== geoStory
       ? formatWorldSituationStory(worldStory)
-      : NO_MAJOR_WORLD_SHIFT_MESSAGE,
+      : worldStory
+        ? ""
+        : NO_MAJOR_WORLD_SHIFT_MESSAGE,
   };
 
   return mapAiBriefingToUiBriefing(fallback, mode, context.generatedAt, getFeedQuality(context, true));
+}
+
+function leadHeadline(story, context) {
+  if (story?.title) return shortTitle(story.title);
+  const spy = (context.markets.assets ?? []).find((asset) => asset.symbol === "SPX");
+  if (spy && Number.isFinite(spy.change)) return `Stocks ${spy.change >= 0 ? "higher" : "lower"} with no single story in charge`;
+  return "No single story is driving markets today";
 }
 
 function unwrapEnvelope(envelope) {
@@ -599,45 +610,61 @@ function sanitizeGreeting(value) {
   return trimmed;
 }
 
-function buildCryptoWatchText(context) {
-  const cryptoAssets = context.crypto.assets ?? [];
-  const requiredSymbols = ["BTC", "ETH", "SOL"];
+const CRYPTO_NAMES = { BTC: "Bitcoin", ETH: "Ether", SOL: "Solana" };
+const MARKET_PROXIES = [
+  { symbol: "SPX", label: "S&P 500 (SPY)" },
+  { symbol: "NDX", label: "Nasdaq 100 (QQQ)" },
+  { symbol: "XAU", label: "gold (GLD)" },
+  { symbol: "WTI", label: "oil (USO)" },
+];
 
-  return requiredSymbols
-    .map((symbol) => {
-      const asset = cryptoAssets.find((item) => item.symbol === symbol);
-      if (!asset) return `${symbol}: unavailable.`;
-      const source = asset.source ?? "crypto feed";
-
-      if (asset.changeAvailable === false) {
-        return `${symbol}: ${asset.value}, live ${source} spot price. 24h change unavailable.`;
-      }
-
-      return `${symbol}: ${asset.value} (${formatSigned(asset.change)} 24h, live ${source}).`;
-    })
-    .join(" ");
+function describeChange(change) {
+  const value = Number(change);
+  if (!Number.isFinite(value)) return "change unavailable";
+  if (Math.abs(value) < 0.005) return "flat";
+  return `${value > 0 ? "up" : "down"} ${Math.abs(value).toFixed(2)}%`;
 }
 
+function joinList(parts) {
+  if (parts.length <= 1) return parts.join("");
+  return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
+function capitalize(text) {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+}
+
+/** "Bitcoin $46,371 (up 2.10% in 24 hours), Ether $1,444 and Solana $61.74." */
+function buildCryptoWatchText(context) {
+  const cryptoAssets = context.crypto.assets ?? [];
+  let missingChange = false;
+  const parts = ["BTC", "ETH", "SOL"]
+    .map((symbol) => {
+      const asset = cryptoAssets.find((item) => item.symbol === symbol);
+      if (!asset) return null;
+      if (asset.changeAvailable === false || !Number.isFinite(Number(asset.change))) {
+        missingChange = true;
+        return `${CRYPTO_NAMES[symbol]} ${asset.value}`;
+      }
+      return `${CRYPTO_NAMES[symbol]} ${asset.value} (${describeChange(asset.change)} in 24 hours)`;
+    })
+    .filter(Boolean);
+
+  if (!parts.length) return "Crypto prices are unavailable right now.";
+  return `${joinList(parts)}.${missingChange ? " The 24-hour change isn't available yet." : ""}`;
+}
+
+/** "S&P 500 (SPY) $728.08, down 1.50%; Nasdaq 100 (QQQ) $654.41, down 2.64%; …" */
 function buildMarketProxySnapshotText(context) {
   const marketAssets = context.markets.assets ?? [];
-  const proxyLabels = [
-    { proxySymbol: "SPY", symbol: "SPX" },
-    { proxySymbol: "QQQ", symbol: "NDX" },
-    { proxySymbol: "GLD", symbol: "XAU" },
-    { proxySymbol: "USO", symbol: "WTI" },
-  ];
+  const parts = MARKET_PROXIES.map(({ symbol, label }) => {
+    const asset = marketAssets.find((item) => item.symbol === symbol);
+    if (!asset) return null;
+    if (asset.fallback || asset.source === "mock") return null;
+    return `${label} ${asset.value}, ${describeChange(asset.change)}${asset.stale ? " (last live price)" : ""}`;
+  }).filter(Boolean);
 
-  return proxyLabels
-    .map(({ proxySymbol, symbol }) => {
-      const asset = marketAssets.find((item) => item.symbol === symbol);
-      if (!asset) return `${symbol} uses ${proxySymbol}: unavailable.`;
-      if (asset.fallback) {
-        return `${symbol} uses ${proxySymbol}: live proxy unavailable; showing latest saved ${symbol} ${asset.value} (${formatSigned(asset.change)}).`;
-      }
-
-      return `${symbol} uses ${proxySymbol}: ${proxySymbol} ${asset.value} (${formatSigned(asset.change)}).`;
-    })
-    .join(" ");
+  return parts.length ? `${capitalize(parts.join("; "))}.` : "Market prices are unavailable right now.";
 }
 
 function buildTacticalActionList(context, newsOrActions = []) {
@@ -647,50 +674,86 @@ function buildTacticalActionList(context, newsOrActions = []) {
   const marketAssets = context.markets.assets ?? [];
   const spy = marketAssets.find((asset) => asset.symbol === "SPX");
   const qqq = marketAssets.find((asset) => asset.symbol === "NDX");
-  const gld = marketAssets.find((asset) => asset.symbol === "XAU");
-  const uso = marketAssets.find((asset) => asset.symbol === "WTI");
   const geoStory = newsItems.find((item) => item.category === "geopolitics");
   const marketStory = newsItems.find((item) => item.category === "markets");
   const aiStory = newsItems.find((item) => item.category === "ai-tech");
-  const actions = [
-    geoStory
-      ? `Watch ${geoStory.title} (${geoStory.source}) for energy, shipping, and security spillover.`
-      : "Watch geopolitical updates for sanctions, military, diplomacy, border, and energy-risk headlines.",
-    spy && qqq
-      ? `Track equity proxy direction: SPY ${spy.value} (${formatSigned(spy.change)}) and QQQ ${qqq.value} (${formatSigned(qqq.change)}).`
-      : "Track SPY and QQQ proxy direction for broad risk appetite.",
-    uso && gld
-      ? `Track macro hedges: USO ${uso.value} (${formatSigned(uso.change)}) and GLD ${gld.value} (${formatSigned(gld.change)}).`
-      : "Track USO and GLD proxy moves for oil and gold stress signals.",
-    buildCryptoActionText(context),
-    aiStory
-      ? `Monitor ${aiStory.title} (${aiStory.source}) for AI/chip read-through.`
-      : marketStory
-        ? `Monitor ${marketStory.title} (${marketStory.source}) for market read-through.`
-        : "Monitor the highest-ranked live headline for cross-asset read-through.",
-  ];
+  const equitiesDown = (spy?.change ?? 0) + (qqq?.change ?? 0) < 0;
+  const bitcoin = (context.crypto.assets ?? []).find((asset) => asset.symbol === "BTC");
 
-  return actions.slice(0, 5);
+  return [
+    geoStory ? `Watch for follow-up on ${shortTitle(geoStory.title)} (${geoStory.source}), especially any effect on oil and shipping.` : null,
+    spy && qqq
+      ? equitiesDown
+        ? "See whether the S&P 500 and Nasdaq keep falling or find buyers."
+        : "See whether the S&P 500 and Nasdaq can hold their gains."
+      : null,
+    "Watch gold and oil for signs of a move into safe havens.",
+    bitcoin ? "Check whether Bitcoin holds its current level or breaks lower." : null,
+    aiStory
+      ? `Follow ${shortTitle(aiStory.title)} (${aiStory.source}) for any effect on chip and cloud stocks.`
+      : marketStory
+        ? `Follow ${shortTitle(marketStory.title)} (${marketStory.source}) for its effect on markets.`
+        : null,
+  ].filter(Boolean).slice(0, 5);
 }
 
-function buildCryptoActionText(context) {
-  const cryptoAssets = context.crypto.assets ?? [];
-  const hasUnavailableChange = cryptoAssets.some((asset) => asset.changeAvailable === false);
+/** The AI's own watch list, without prices or repeats, topped up from the standard list if short. */
+function buildActionList(context, aiItems) {
+  const fromAi = (Array.isArray(aiItems) ? aiItems : [])
+    .filter((item) => typeof item === "string")
+    .map(sanitizeUserFacingText)
+    .filter((item) => item && !/\$\s?\d/.test(item));
+  const items = uniqueSentences(fromAi);
+  if (items.length < 3) items.push(...uniqueSentences(buildTacticalActionList(context), items));
+  return uniqueSentences(items).slice(0, 5);
+}
 
-  if (hasUnavailableChange) {
-    return `${buildCryptoWatchText(context)} Use Coinbase spot prices as a live price check only; wait for CoinGecko 24h change before judging crypto momentum.`;
+function shortTitle(title = "") {
+  const clean = title.replace(/\s+/g, " ").trim();
+  return clean.length > 90 ? `${clean.slice(0, 87).replace(/\s+\S*$/, "")}…` : clean;
+}
+
+/* Repetition control: sentences are compared by their words, so near-copies count as repeats. */
+
+function sentenceKey(text) {
+  return text.toLowerCase().replace(/[^a-z0-9%$.]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function isNearDuplicate(a, b) {
+  if (a === b) return true;
+  const wordsA = new Set(a.split(" ").filter((word) => word.length > 2));
+  const wordsB = new Set(b.split(" ").filter((word) => word.length > 2));
+  if (wordsA.size < 5 || wordsB.size < 5) return false;
+  let shared = 0;
+  for (const word of wordsA) if (wordsB.has(word)) shared += 1;
+  return shared / Math.min(wordsA.size, wordsB.size) >= 0.8;
+}
+
+/** Keeps the first copy of each item; `already` holds items said earlier that should not be repeated. */
+function uniqueSentences(items, already = []) {
+  const seen = already.map(sentenceKey);
+  const result = [];
+  for (const item of items) {
+    const key = sentenceKey(item);
+    if (!key || seen.some((other) => isNearDuplicate(key, other))) continue;
+    seen.push(key);
+    result.push(item);
   }
+  return result;
+}
 
-  return `${buildCryptoWatchText(context)} Use those 24h changes as the crypto risk-temperature check.`;
+function splitSentences(text) {
+  return (typeof text === "string" ? text : "")
+    .split(/(?<=[.!?])\s+(?=[A-Z("'])/)
+    .map((part) => part.trim())
+    .filter(Boolean);
 }
 
 function mergeRequiredReadout(requiredReadout, generatedText) {
-  const text = typeof generatedText === "string" ? generatedText.trim() : "";
-
-  if (!text) return requiredReadout;
-  if (text.includes(requiredReadout)) return text;
-
-  return `${requiredReadout} ${text}`;
+  const extra = splitSentences(generatedText)
+    .filter((sentence) => !/\$\s?\d|\buses\s+(?:SPY|QQQ|GLD|USO)\b|24h change|24-hour change|spot price|unavailable/i.test(sentence))
+    .slice(0, 2);
+  return [requiredReadout, ...extra].join(" ").trim();
 }
 
 function stripSirHonorific(text) {
@@ -714,7 +777,7 @@ function sanitizeUserFacingText(text) {
 }
 
 function getDataQualityDisplay(dataQuality) {
-  return dataQuality === "Low" ? LOW_DATA_QUALITY_MESSAGE : dataQuality;
+  return ["High", "Medium", "Low"].includes(dataQuality) ? dataQuality : "Low";
 }
 
 function formatSourceTypeForPrompt(sourceType) {
@@ -764,12 +827,12 @@ function isStrongWorldSituationText(text) {
 function buildFallbackExecutiveSummary({ context, newsItems, strongest, weakest, topStory }) {
   const leadStory = selectStrongWorldSituationStory(newsItems) ?? topStory;
   const lead = leadStory
-    ? `${leadStory.title} (${leadStory.source}) is the main item worth attention.`
+    ? `The main story: ${shortTitle(leadStory.title)} (${leadStory.source}).`
     : "No single dominant global headline is strong enough to define the session.";
   const marketRead = buildMarketConfirmationSentence(context);
   const watch = buildWatchNextSentence(context, newsItems);
 
-  return sanitizeUserFacingText(`${lead} ${marketRead} ${watch} ${getDataQualityLine("Low")}`);
+  return sanitizeUserFacingText(`${lead} ${marketRead} ${watch}`);
 }
 
 function buildMarketConfirmationSentence(context) {
@@ -959,20 +1022,14 @@ function getFeedQuality(context, openAiFallback = false) {
   return "Low";
 }
 
-function ensureDataQualityLine(text, feedQuality) {
-  const dataQualityLine = getDataQualityLine(feedQuality);
-
-  if (/Confidence\s*\/\s*Data Quality:/i.test(text)) {
-    return text.replace(/Confidence\s*\/\s*Data Quality:\s*[^.]+\.?/i, dataQualityLine);
-  }
-
-  return `${text} ${dataQualityLine}`;
-}
-
-function getDataQualityLine(feedQuality) {
-  return feedQuality === "Low"
-    ? `Confidence / Data Quality: ${LOW_DATA_QUALITY_MESSAGE}`
-    : `Confidence / Data Quality: ${feedQuality}.`;
+/** The app shows data quality as its own label, so any confidence sentence is taken out of the prose. */
+function stripDataQualityLine(text) {
+  return (typeof text === "string" ? text : "")
+    .replace(/\s*Confidence\s*\/\s*Data Quality:\s*[^.]*\.?/gi, "")
+    .split(LOW_DATA_QUALITY_MESSAGE)
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function extractResponseText(payload) {

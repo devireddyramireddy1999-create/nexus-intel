@@ -64,7 +64,8 @@ export function formatNexusReadItems(judgment) {
     `Posture: ${judgment.riskPosture}. Market mood: ${judgment.marketMood}.`,
     `Market confirmation: ${judgment.confirmationStatus}`,
     `Action: ${judgment.bestAction}`,
-    `Ignore: ${judgment.whatToIgnore}`,
+    // The ignore lines already start with "Ignore …", so the label is not repeated.
+    /^ignore\b/i.test(judgment.whatToIgnore) ? judgment.whatToIgnore : `Ignore: ${judgment.whatToIgnore}`,
     `Watch: ${judgment.watchTriggers.join(", ")}.`,
   ];
 }

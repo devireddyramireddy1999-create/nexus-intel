@@ -83,7 +83,22 @@ export function buildBriefingScript(
     `${greetingFor(now)}. Here's your NEXUS brief for ${day}, put together at ${formatLocalTime(briefing.generatedAt)}. ${sentence(withoutGreeting(briefing.headline))}`,
   );
 
-  const changes = changeInsights.slice(0, 3).map((insight) => sentence(insight.text)).filter(Boolean);
+  // Every sentence is read once: anything already said (or nearly the same) is skipped later on.
+  const said: string[] = [];
+  const fresh = (text: string) =>
+    splitSentences(text).filter((part) => {
+      const key = sentenceKey(part);
+      if (!key || said.some((other) => isNearDuplicate(key, other))) return false;
+      said.push(key);
+      return true;
+    });
+  fresh(withoutGreeting(briefing.headline));
+
+  const changes = changeInsights
+    .slice(0, 3)
+    .map((insight) => sentence(insight.text))
+    .filter(Boolean)
+    .filter((text) => fresh(text).length);
   if (changes.length) {
     const joined =
       changes.length === 1
@@ -94,7 +109,16 @@ export function buildBriefingScript(
 
   const spokenSections = briefing.sections
     .filter((section) => !GREETING_SECTION.test(section.title.trim()))
-    .map((section) => ({ title: section.title, items: section.items.map(withoutGreeting).map(sentence).filter(Boolean) }))
+    .map((section) => ({
+      title: section.title,
+      items: section.items
+        .map(withoutGreeting)
+        .map(sentence)
+        .filter(Boolean)
+        // App notices ("Personal context is not set yet…") stay on screen but are not read out.
+        .filter((item) => !/personal context is not set/i.test(item))
+        .flatMap((item) => fresh(item)),
+    }))
     .filter((section) => section.items.length);
 
   spokenSections.forEach((section, index) => {
@@ -106,6 +130,28 @@ export function buildBriefingScript(
 }
 
 const GREETING_SECTION = /^(greeting|greetings|welcome)$/i;
+
+function splitSentences(text: string) {
+  return text
+    .split(/(?<=[.!?])\s+(?=[A-Z("'])/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function sentenceKey(text: string) {
+  return text.toLowerCase().replace(/[^a-z0-9%$.]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** Same words in a different order, or one sentence contained in another, counts as a repeat. */
+function isNearDuplicate(a: string, b: string) {
+  if (a === b) return true;
+  const wordsA = new Set(a.split(" ").filter((word) => word.length > 2));
+  const wordsB = new Set(b.split(" ").filter((word) => word.length > 2));
+  if (wordsA.size < 5 || wordsB.size < 5) return false;
+  let shared = 0;
+  for (const word of wordsA) if (wordsB.has(word)) shared += 1;
+  return shared / Math.min(wordsA.size, wordsB.size) >= 0.8;
+}
 
 /** "Good evening, Ram. Markets slipped…" → "Markets slipped…" */
 function withoutGreeting(text: string) {
@@ -149,6 +195,12 @@ function speakable(value: string) {
     .replace(/->|→/g, " to ")
     .replace(/\s+/g, " ")
     .trim();
+  text = text
+    // "S&P 500 (SPY) $728" → "S&P 500 $728": the fund ticker is noise when heard.
+    .replace(/\s*\((?:SPY|QQQ|GLD|USO)\)/g, "")
+    // A source in brackets at the end of a sentence ("… (NPR World).") is shown on screen, not read.
+    .replace(/\s*\((?=[^)]*[A-Za-z])[A-Z][^()\d%$]{1,40}\)(?=[.!?]|\s*$)/g, "")
+    .replace(/Confidence\s*\/\s*Data Quality:[^.]*\.?/gi, "");
   for (const [pattern, replacement] of SPOKEN_TERMS) text = text.replace(pattern, replacement);
   // A ticker swapped in at the start of a sentence ("the S&P 500 slipped") gets its capital back.
   return text.replace(/(^|[.!?]\s+)([a-z])/g, (_match, lead: string, letter: string) => lead + letter.toUpperCase());

@@ -27,86 +27,83 @@ export function BriefAudioPlayer({ speech }: BriefAudioPlayerProps) {
         ? `Paused · ${segment?.title ?? "Brief"}`
         : speech.started
           ? segment?.title
-          : "Listen to the brief";
+          : "Brief audio";
 
   return (
-    <section aria-label="Listen to the brief" className="glass-card flex min-w-0 flex-col gap-3 p-3 sm:p-4">
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={speech.play}
-            disabled={playing || loading}
-            aria-label={paused ? "Resume reading" : "Play the brief"}
-            className="flex h-11 items-center gap-2 bg-primary px-4 font-display text-sm font-bold text-white transition-colors hover:bg-[#ee1427] disabled:bg-nexus-raised disabled:text-muted-foreground [clip-path:polygon(0_0,100%_0,100%_70%,calc(100%-10px)_100%,0_100%)]"
-          >
-            {loading ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-            {paused ? "Resume" : "Play"}
-          </button>
-          <button
-            type="button"
-            onClick={speech.pause}
-            disabled={!playing && !loading}
-            aria-label="Pause reading"
-            className="flex h-11 items-center gap-2 border border-nexus-line px-4 font-display text-sm font-bold text-white transition-colors hover:border-primary/60 disabled:text-muted-foreground disabled:opacity-50"
-          >
-            <Pause className="size-4" />
-            Pause
-          </button>
+    // Two rows: play controls with the section name, then progress with the small controls.
+    <section aria-label="Listen to the brief" className="glass-card flex min-w-0 flex-col gap-2.5 p-2.5 sm:gap-3 sm:p-4">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <button
+          type="button"
+          onClick={speech.play}
+          disabled={playing || loading}
+          aria-label={paused ? "Resume reading" : "Play the brief"}
+          className="flex h-10 shrink-0 items-center gap-2 bg-primary px-4 font-display text-sm font-bold text-white transition-colors hover:bg-[#ee1427] disabled:bg-nexus-raised disabled:text-muted-foreground [clip-path:polygon(0_0,100%_0,100%_70%,calc(100%-10px)_100%,0_100%)] sm:h-11"
+        >
+          {loading ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
+          {paused ? "Resume" : "Play"}
+        </button>
+        <button
+          type="button"
+          onClick={speech.pause}
+          disabled={!playing && !loading}
+          aria-label="Pause reading"
+          title="Pause"
+          className="flex size-10 shrink-0 items-center justify-center gap-2 border border-nexus-line font-display text-sm font-bold text-white transition-colors hover:border-primary/60 disabled:text-muted-foreground disabled:opacity-50 sm:h-11 sm:w-auto sm:px-4"
+        >
+          <Pause className="size-4" />
+          <span className="hidden sm:inline">Pause</span>
+        </button>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <Waveform active={playing} />
+          <p className="truncate font-display text-sm font-semibold text-white sm:text-base" aria-live="polite">
+            {statusLine}
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={() => speech.setRate(nextRate)}
+          aria-label={`Reading speed ${speech.rate}×. Change to ${nextRate}×`}
+          className="h-10 min-w-[3rem] shrink-0 border border-nexus-line px-2 font-display text-sm font-bold italic text-white tabular transition-colors hover:border-primary/60 sm:h-11"
+        >
+          {speech.rate}×
+        </button>
+      </div>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <Waveform active={playing} />
-            <p className="truncate font-display text-base font-semibold text-white" aria-live="polite">
-              {statusLine}
-            </p>
-          </div>
-          <SegmentTrack speech={speech} />
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          <IconButton label="Skip to next section" onClick={() => speech.skipSegment(1)} disabled={!speech.started}>
-            <SkipForward className="size-4" />
-          </IconButton>
-          <IconButton label="Stop and go back to the start" onClick={speech.stop} disabled={!speech.started}>
-            <Square className="size-3.5" />
-          </IconButton>
-          <button
-            type="button"
-            onClick={() => speech.setRate(nextRate)}
-            aria-label={`Reading speed ${speech.rate}×. Change to ${nextRate}×`}
-            className="h-9 min-w-[3.25rem] border border-nexus-line px-2 font-display text-sm font-bold italic text-white tabular transition-colors hover:border-primary/60"
+      <div className="flex min-w-0 items-center gap-2">
+        <SegmentTrack speech={speech} />
+        <IconButton label="Skip to next section" onClick={() => speech.skipSegment(1)} disabled={!speech.started}>
+          <SkipForward className="size-4" />
+        </IconButton>
+        <IconButton label="Stop and go back to the start" onClick={speech.stop} disabled={!speech.started}>
+          <Square className="size-3.5" />
+        </IconButton>
+        <label className="flex shrink-0 items-center gap-1.5">
+          <span className="sr-only">Voice</span>
+          <Volume2 className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
+          <select
+            value={speech.selectedVoiceId}
+            onChange={(event) => speech.setVoice(event.target.value)}
+            className="h-8 w-[6.5rem] truncate border border-nexus-line bg-[#090c11] px-2 text-sm text-foreground outline-none focus-visible:border-primary sm:h-9 sm:w-[10rem]"
           >
-            {speech.rate}×
-          </button>
-          <label className="flex min-w-0 items-center gap-1.5">
-            <span className="sr-only">Voice</span>
-            <Volume2 className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
-            <select
-              value={speech.selectedVoiceId}
-              onChange={(event) => speech.setVoice(event.target.value)}
-              className="h-9 w-[8.5rem] truncate border border-nexus-line bg-[#090c11] px-2 text-sm text-foreground outline-none focus-visible:border-primary sm:w-[10rem]"
-            >
-              <optgroup label="Natural voices (OpenAI)">
-                {naturalVoices.map((voice) => (
+            <optgroup label="Natural voices (OpenAI)">
+              {naturalVoices.map((voice) => (
+                <option key={voice.id} value={voice.id}>
+                  {voice.label}
+                </option>
+              ))}
+            </optgroup>
+            {deviceVoices.length ? (
+              <optgroup label="Device voices (free)">
+                {deviceVoices.map((voice) => (
                   <option key={voice.id} value={voice.id}>
                     {voice.label}
                   </option>
                 ))}
               </optgroup>
-              {deviceVoices.length ? (
-                <optgroup label="Device voices (free)">
-                  {deviceVoices.map((voice) => (
-                    <option key={voice.id} value={voice.id}>
-                      {voice.label}
-                    </option>
-                  ))}
-                </optgroup>
-              ) : null}
-            </select>
-          </label>
-        </div>
+            ) : null}
+          </select>
+        </label>
       </div>
 
       {speech.notice ? <p className="text-xs leading-5 text-nexus-ember">{speech.notice}</p> : null}
@@ -117,7 +114,7 @@ export function BriefAudioPlayer({ speech }: BriefAudioPlayerProps) {
 /** One bar per spoken section, like sector bars on a timing screen: done, current, to come. */
 function SegmentTrack({ speech }: BriefAudioPlayerProps) {
   return (
-    <div className="mt-2 flex h-1.5 min-w-0 gap-1" aria-hidden>
+    <div className="flex h-1.5 min-w-0 flex-1 gap-1" aria-hidden>
       {speech.segments.map((item, index) => {
         const done = speech.started && index < speech.currentSegment;
         const current = speech.started && index === speech.currentSegment;
@@ -174,7 +171,7 @@ function IconButton({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex size-9 items-center justify-center border border-nexus-line text-muted-foreground transition-colors hover:border-primary/60 hover:text-white disabled:pointer-events-none disabled:opacity-40"
+      className="flex size-8 shrink-0 items-center justify-center border border-nexus-line text-muted-foreground sm:size-9 transition-colors hover:border-primary/60 hover:text-white disabled:pointer-events-none disabled:opacity-40"
     >
       {children}
     </button>

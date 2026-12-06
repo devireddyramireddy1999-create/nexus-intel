@@ -40,18 +40,17 @@ export function CommandBar({
     setValue("");
   };
 
-  const selectedMode = modes.find((item) => item.key === mode) ?? modes[1];
 
   return (
     <motion.section
-      className="glass-card panel-line rounded-[2px] p-3 sm:p-4"
+      className="glass-card panel-line rounded-[2px] p-2.5 sm:p-4"
       initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
     >
-      <div className="flex min-w-0 flex-col gap-3">
-        <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
-          <div className="grid min-w-0 grid-cols-[1.35fr_0.8fr] gap-2 lg:flex lg:shrink-0">
+      <div className="flex min-w-0 flex-col gap-2 sm:gap-3">
+        <div className="flex min-w-0 flex-col gap-2 sm:gap-3 lg:flex-row lg:flex-wrap lg:items-center">
+          <div className="grid min-w-0 grid-cols-[1fr_auto] gap-2 lg:flex lg:shrink-0">
             <Button type="button" className="h-11 min-w-0 whitespace-normal lg:h-10" onClick={onGenerateMorning} disabled={isLoading}>
               {isLoading ? <Loader2 className="animate-spin" /> : <Sparkles />}
               Generate Brief
@@ -59,7 +58,7 @@ export function CommandBar({
             <Button
               type="button"
               variant="secondary"
-              className="h-11 min-w-0 whitespace-normal px-3 lg:h-10"
+              className="h-11 min-w-0 whitespace-normal px-4 lg:h-10"
               onClick={onRefreshBrief}
               disabled={!hasBriefing || isLoading}
             >
@@ -68,59 +67,60 @@ export function CommandBar({
             </Button>
           </div>
 
-          <div className="flex min-w-0 items-center justify-between gap-2 rounded-[2px] border border-nexus-line bg-[#090c11]/55 px-2 py-2 lg:w-auto lg:min-w-[19rem]">
-            <div className="flex min-w-0 items-center gap-2 text-[0.8rem] font-display tracking-wide text-muted-foreground">
-              <SlidersHorizontal className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="hidden min-[380px]:inline">Mode</span>
-              <span className="min-[380px]:hidden">{selectedMode.shortLabel}</span>
-            </div>
-            <select
-              value={mode}
-              onChange={(event) => onModeChange(event.target.value as BriefingMode)}
-              className="h-9 min-w-0 rounded-[2px] border border-nexus-line bg-[#090c11] px-3 text-sm font-medium text-nexus-platinum outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
-              aria-label="Briefing mode"
-              disabled={isLoading}
-            >
-              {modes.map((item) => (
-                <option key={item.key} value={item.key}>
-                  {item.shortLabel}
-                </option>
-              ))}
-            </select>
-            <div className="hidden min-w-0 rounded-[2px] border border-nexus-line bg-[#07090d] p-1 md:grid md:grid-cols-3">
-              {modes.map((item) => {
-                const active = mode === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    className={cn(
-                      "min-w-0 whitespace-nowrap rounded-[2px] px-3 py-1.5 font-display text-xs font-semibold text-muted-foreground transition",
-                      "hover:bg-white/[0.035] hover:text-nexus-platinum",
-                      active && "bg-primary text-white",
-                    )}
-                    onClick={() => onModeChange(item.key)}
-                    disabled={isLoading}
-                    aria-pressed={active}
-                  >
+          {/* Mode and Advanced share one row. */}
+          <div className="flex min-w-0 items-center gap-2 lg:w-auto">
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-2 border border-nexus-line bg-[#090c11]/55 py-1 pl-2.5 pr-1 lg:flex-none">
+              <span className="flex shrink-0 items-center gap-2 font-display text-[0.8rem] tracking-wide text-muted-foreground">
+                <SlidersHorizontal className="size-3.5 shrink-0" />
+                Mode
+              </span>
+              <select
+                value={mode}
+                onChange={(event) => onModeChange(event.target.value as BriefingMode)}
+                className="h-8 min-w-0 border border-nexus-line bg-[#090c11] px-2 text-sm font-medium text-nexus-platinum outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+                aria-label="Briefing mode"
+                disabled={isLoading}
+              >
+                {modes.map((item) => (
+                  <option key={item.key} value={item.key}>
                     {item.shortLabel}
-                  </button>
-                );
-              })}
+                  </option>
+                ))}
+              </select>
+              <div role="group" aria-label="Briefing mode" className="hidden min-w-0 border border-nexus-line bg-[#07090d] p-0.5 md:grid md:grid-cols-3">
+                {modes.map((item) => {
+                  const active = mode === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      className={cn(
+                        "h-8 min-w-0 whitespace-nowrap px-3 font-display text-xs font-semibold text-muted-foreground transition",
+                        "hover:bg-white/[0.035] hover:text-nexus-platinum",
+                        active && "bg-primary text-white hover:bg-primary hover:text-white",
+                      )}
+                      onClick={() => onModeChange(item.key)}
+                      disabled={isLoading}
+                      aria-pressed={active}
+                    >
+                      {item.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+            <Button
+              type="button"
+              variant="secondary"
+              className="h-10 shrink-0 gap-1.5 px-3"
+              onClick={() => setAdvancedOpen((open) => !open)}
+              aria-expanded={advancedOpen}
+            >
+              <Command />
+              Advanced
+              <ChevronDown className={cn("hidden transition-transform sm:block", advancedOpen && "rotate-180")} />
+            </Button>
           </div>
-
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-10 min-w-0 justify-center whitespace-normal px-3 lg:ml-auto"
-            onClick={() => setAdvancedOpen((open) => !open)}
-            aria-expanded={advancedOpen}
-          >
-            <Command />
-            Advanced
-            <ChevronDown className={cn("transition-transform", advancedOpen && "rotate-180")} />
-          </Button>
         </div>
 
         {advancedOpen ? (

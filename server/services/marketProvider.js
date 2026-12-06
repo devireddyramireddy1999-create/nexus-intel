@@ -131,8 +131,22 @@ async function buildLiveMarketAssets(fallbackAssets, apiKey) {
     liveBySymbol.set("USDINR", usdInrAsset);
   }
 
-  return fallbackAssets.map((asset) => liveBySymbol.get(asset.symbol) ?? withMockSource(asset));
+  // A symbol whose live request failed reuses the last real price this server saw (marked stale).
+  // Built-in sample prices are never sent: with no real price yet, the symbol is left out.
+  return fallbackAssets
+    .map((asset) => {
+      const live = liveBySymbol.get(asset.symbol);
+      if (live) {
+        lastLiveBySymbol.set(asset.symbol, live);
+        return live;
+      }
+      const previous = lastLiveBySymbol.get(asset.symbol);
+      return previous ? { ...previous, stale: true, note: `${previous.note} Last live price; refreshing.` } : null;
+    })
+    .filter(Boolean);
 }
+
+const lastLiveBySymbol = new Map();
 
 async function buildLiveUsdInrAsset(fallbackAsset) {
   const quote = await fetchUsdInrQuote();

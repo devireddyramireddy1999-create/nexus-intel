@@ -4,7 +4,7 @@ import type { LucideIcon } from "lucide-react";
 type PageHeaderProps = {
   eyebrow: string;
   title: string;
-  description: string;
+  description?: string;
   icon: LucideIcon;
   /** A short tag (string), or a live element such as a freshness indicator (shown on phones too). */
   badge?: React.ReactNode;
@@ -21,18 +21,23 @@ export function PageHeader({ eyebrow, title, description, icon: Icon, badge }: P
       transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
     >
       <div className="min-w-0">
-        <div className="mb-3 inline-flex items-center gap-2 bg-primary px-3 py-1 text-white nexus-skew">
-          <span className="flex items-center gap-2 font-display text-xs font-bold tracking-wide">
-            <Icon className="size-3.5 shrink-0" />
-            {eyebrow}
-          </span>
+        {/* Phones: the live status sits on the same line as the red tag, so it needs no row of its own. */}
+        <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
+          {/* ml-2: the slanted tag's lower corner leans left, so it is nudged in off the edge. */}
+          <div className="ml-2 inline-flex min-w-0 items-center gap-2 bg-primary px-3 py-1 text-white nexus-skew">
+            <span className="flex min-w-0 items-center gap-2 font-display text-xs font-bold tracking-wide">
+              <Icon className="size-3.5 shrink-0" />
+              <span className="truncate">{eyebrow}</span>
+            </span>
+          </div>
+          {badge && typeof badge !== "string" ? <div className="shrink-0 sm:hidden">{badge}</div> : null}
         </div>
         <h1 className="break-words font-display text-2xl font-extrabold italic uppercase leading-[0.95] tracking-tight text-white sm:text-4xl">
           {title}
         </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p>
+        {description ? <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p> : null}
       </div>
-      {badge && typeof badge !== "string" ? <div className="shrink-0">{badge}</div> : null}
+      {badge && typeof badge !== "string" ? <div className="hidden shrink-0 sm:block">{badge}</div> : null}
       {typeof badge === "string" ? (
         <span className="hidden shrink-0 border border-nexus-line bg-nexus-panel px-3 py-1.5 font-display text-xs font-semibold text-muted-foreground sm:inline-flex">
           {badge}

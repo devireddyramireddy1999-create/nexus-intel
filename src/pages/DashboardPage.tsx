@@ -109,13 +109,24 @@ export function DashboardPage() {
   const topChangeInsights = selectCommandBriefInsights(changeInsights);
   const hasBriefing = Boolean(briefing);
   const speech = useBriefingSpeech(briefing, topChangeInsights);
+  const commandBar = (
+    <CommandBar
+      hasBriefing={hasBriefing}
+      mode={mode}
+      onGenerateMorning={handleGenerateMorningBrief}
+      onModeChange={setMode}
+      onRefreshBrief={handleRefresh}
+      onSubmit={handleCommand}
+      isLoading={isGenerating}
+    />
+  );
 
   return (
     <>
       <PageHeader
-        eyebrow="Daily Command Brief"
+        // The date sits in the red tag; the old one-line intro is gone so the brief starts higher on phones.
+        eyebrow={dateLabel}
         title={greeting}
-        description={`${dateLabel}. Here's what changed, what matters, and what to do next.`}
         icon={dayPartIcons[dayPart]}
         badge={<Freshness feeds={["markets", "crypto", "news"]} refreshable />}
       />
@@ -123,20 +134,11 @@ export function DashboardPage() {
       <SectionTabs active={section} onChange={setSection} speech={speech} />
 
       <SectionPanel id="brief" active={section}>
+        {/* Generate controls first, the player right under them, then the brief itself. */}
+        {commandBar}
+        {hasBriefing ? <BriefAudioPlayer speech={speech} /> : null}
         <WhileAwayCard />
-        <NextUpStrip onOpen={() => setSection("calendar")} />
-        <CommandBar
-          hasBriefing={hasBriefing}
-          mode={mode}
-          onGenerateMorning={handleGenerateMorningBrief}
-          onModeChange={setMode}
-          onRefreshBrief={handleRefresh}
-          onSubmit={handleCommand}
-          isLoading={isGenerating}
-        />
-        <BriefAudioPlayer speech={speech} />
         <DailyBriefHero briefing={briefing} mode={mode} />
-        <WhatChanged insights={topChangeInsights} />
         {hasBriefing || isGenerating || commandError ? (
           <BriefingOutput
             briefing={briefing}
@@ -150,6 +152,8 @@ export function DashboardPage() {
             onRefresh={handleRefresh}
           />
         ) : null}
+        <WhatChanged insights={topChangeInsights} />
+        <NextUpStrip onOpen={() => setSection("calendar")} />
       </SectionPanel>
 
       <SectionPanel id="judgment" active={section}>
